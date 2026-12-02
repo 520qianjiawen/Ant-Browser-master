@@ -15,6 +15,15 @@ func (a *App) startBrowserProfileWithPlan(input browserStartInput, plan *browser
 	a.clearDeferredStartTargets(input.ProfileID)
 	a.markProfileLastLaunchArgsLocked(profile, plan.args)
 
+	restoreUILang, uiLangErr := acquireMacBrowserUILanguageOverride(plan.chromeBinaryPath, plan.uiLanguageMode, plan.uiLanguageValue)
+	if uiLangErr != nil {
+		log.Warn("应用浏览器界面语言失败",
+			logger.F("profile_id", input.ProfileID),
+			logger.F("error", uiLangErr.Error()),
+		)
+	}
+	defer restoreUILang()
+
 	cmd := exec.Command(plan.chromeBinaryPath, plan.args...)
 	cmd.Dir = filepath.Dir(plan.chromeBinaryPath)
 	cmd.Env = os.Environ()
@@ -70,6 +79,7 @@ func (a *App) startBrowserProfileWithPlan(input browserStartInput, plan *browser
 	for attempt := 1; attempt <= plan.maxStartAttempts; attempt++ {
 		stableDebugPort, readyErr := waitBrowserDebugPortStable(plan.assignedDebugPort, plan.userDataDir, plan.startReadyTimeout, plan.startStableWindow, monitor)
 		if readyErr == nil {
+			restoreUILang()
 			if autoErr := a.applySunBrowserAutomaticRuntime(profile, stableDebugPort); autoErr != nil {
 				_ = a.stopProcessCmd(cmd)
 				stopSunBrowserAutoLocale(stableDebugPort)

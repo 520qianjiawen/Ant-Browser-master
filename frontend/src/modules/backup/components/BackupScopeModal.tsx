@@ -4,19 +4,21 @@ import { Button, Modal } from '../../../shared/components'
 import { fetchBrowserProfiles } from '../../browser/api/profiles'
 import type { BrowserProfile } from '../../browser/types'
 
+import type { BackupScope } from '../api'
+
 interface BackupScopeModalProps {
   open: boolean
   onClose: () => void
-  onConfirm: (profileIds: string[]) => void
+  onConfirm: (selection: { scope: BackupScope; profileIds: string[] }) => void
+  initialScope?: BackupScope
   initialProfileIds?: string[]
 }
-
-type BackupScope = 'full' | 'profiles'
 
 export function BackupScopeModal({
   open,
   onClose,
   onConfirm,
+  initialScope,
   initialProfileIds = [],
 }: BackupScopeModalProps) {
   const [scope, setScope] = useState<BackupScope>('full')
@@ -28,7 +30,8 @@ export function BackupScopeModal({
   useEffect(() => {
     if (!open) return
     const selected = new Set(initialProfileIds.filter(Boolean))
-    setScope(selected.size > 0 ? 'profiles' : 'full')
+    const resolvedScope: BackupScope = initialScope || (selected.size > 0 ? 'profiles' : 'full')
+    setScope(resolvedScope)
     setSelectedIds(selected)
     setError('')
     setLoading(true)
@@ -84,15 +87,15 @@ export function BackupScopeModal({
   }
 
   const handleConfirm = () => {
-    if (scope === 'full') {
-      onConfirm([])
+    if (scope === 'full' || scope === 'proxies_extensions') {
+      onConfirm({ scope, profileIds: [] })
       return
     }
     if (selectedIds.size === 0) {
       setError('请选择至少一个实例')
       return
     }
-    onConfirm(Array.from(selectedIds))
+    onConfirm({ scope: 'profiles', profileIds: Array.from(selectedIds) })
   }
 
   return (
@@ -109,9 +112,9 @@ export function BackupScopeModal({
       )}
     >
       <div className="space-y-3">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 sm:grid-cols-3">
           <label
-            className={`rounded-lg border px-3 py-3 text-left transition-colors ${scope === 'full' ? 'border-[var(--color-accent)] bg-[var(--color-accent-muted)]' : 'border-[var(--color-border-default)] hover:border-[var(--color-accent)]'}`}
+            className={`cursor-pointer rounded-lg border px-3 py-3 text-left transition-colors ${scope === 'full' ? 'border-[var(--color-accent)] bg-[var(--color-accent-muted)]' : 'border-[var(--color-border-default)] hover:border-[var(--color-accent)]'}`}
           >
             <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
               <input
@@ -128,7 +131,7 @@ export function BackupScopeModal({
             <span className="mt-1 block text-xs text-[var(--color-text-muted)]">配置、数据、内核和日志</span>
           </label>
           <label
-            className={`rounded-lg border px-3 py-3 text-left transition-colors ${scope === 'profiles' ? 'border-[var(--color-accent)] bg-[var(--color-accent-muted)]' : 'border-[var(--color-border-default)] hover:border-[var(--color-accent)]'}`}
+            className={`cursor-pointer rounded-lg border px-3 py-3 text-left transition-colors ${scope === 'profiles' ? 'border-[var(--color-accent)] bg-[var(--color-accent-muted)]' : 'border-[var(--color-border-default)] hover:border-[var(--color-accent)]'}`}
           >
             <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
               <input
@@ -143,6 +146,23 @@ export function BackupScopeModal({
               选择实例
             </span>
             <span className="mt-1 block text-xs text-[var(--color-text-muted)]">仅备份实例配置和用户数据</span>
+          </label>
+          <label
+            className={`cursor-pointer rounded-lg border px-3 py-3 text-left transition-colors ${scope === 'proxies_extensions' ? 'border-[var(--color-accent)] bg-[var(--color-accent-muted)]' : 'border-[var(--color-border-default)] hover:border-[var(--color-accent)]'}`}
+          >
+            <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+              <input
+                type="radio"
+                name="backup-scope"
+                checked={scope === 'proxies_extensions'}
+                onChange={() => {
+                  setScope('proxies_extensions')
+                  setError('')
+                }}
+              />
+              仅代理与插件
+            </span>
+            <span className="mt-1 block text-xs text-[var(--color-text-muted)]">仅备份代理节点与扩展程序</span>
           </label>
         </div>
 

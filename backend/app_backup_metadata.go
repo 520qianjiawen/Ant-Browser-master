@@ -74,6 +74,11 @@ func backupWriteMetadata(zipPath string, manifest backup.Manifest, includedEntri
 		return files[i].Path < files[j].Path
 	})
 
+	packageType := strings.TrimSpace(manifest.PackageType)
+	if packageType == "" {
+		packageType = "full"
+	}
+
 	metadata := backupMetadata{
 		Format:          "ant-chrome-backup-metadata",
 		Version:         backupMetadataVersion,
@@ -81,7 +86,7 @@ func backupWriteMetadata(zipPath string, manifest backup.Manifest, includedEntri
 		BackupSizeBytes: zipInfo.Size(),
 		CreatedAt:       manifest.CreatedAt,
 		App:             manifest.App,
-		PackageType:     "full",
+		PackageType:     packageType,
 		ManifestVersion: manifest.ManifestVersion,
 		IncludedEntries: includedEntries,
 		SkippedEntries:  skippedEntries,

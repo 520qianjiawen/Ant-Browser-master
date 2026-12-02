@@ -43,6 +43,7 @@ func (m *Manager) Create(input ProfileInput) (*Profile, error) {
 		CoreId:             coreId,
 		RestoreLastSession: NormalizeRestoreLastSessionMode(input.RestoreLastSession),
 		ClearCacheOnClose:  NormalizeClearCacheOnCloseMode(input.ClearCacheOnClose),
+		BrowserLanguage:    NormalizeBrowserLanguageMode(input.BrowserLanguage),
 		FingerprintArgs:    fingerprintArgs,
 		ProxyId:            resolvedProxy.ProxyId,
 		ProxyConfig:        resolvedProxy.ProxyConfig,

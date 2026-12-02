@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
-import { Button, FormItem, Input, Modal, Switch, Textarea } from '../../../../shared/components'
+import { Button, FormItem, Input, Modal, Select, Switch, Textarea } from '../../../../shared/components'
 import type { CoreSettingsForm } from '../coreManagement.types'
+import { DEFAULT_BROWSER_LANGUAGE_OPTIONS } from '../../constants/browserLanguage'
 
 interface CoreSettingsModalProps {
   open: boolean
@@ -87,6 +88,13 @@ export function CoreSettingsModal({ open, form, saving, setForm, onClose, onSave
               onChange={checked => setForm(prev => ({ ...prev, clearCacheOnClose: checked }))}
             />
           </div>
+        </FormItem>
+        <FormItem label="默认浏览器语言" hint="控制未单独覆盖的实例菜单与界面语言">
+          <Select
+            value={form.defaultBrowserLanguage || ''}
+            onChange={e => setForm(prev => ({ ...prev, defaultBrowserLanguage: e.target.value }))}
+            options={DEFAULT_BROWSER_LANGUAGE_OPTIONS}
+          />
         </FormItem>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
           <FormItem label="启动就绪超时（毫秒）">

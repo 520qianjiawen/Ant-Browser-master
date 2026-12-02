@@ -40,7 +40,7 @@ func (d *SQLiteProfileDAO) List() ([]*Profile, error) {
 		       COALESCE(memory_limit_mb, 0),
 		       launch_args,
 		       tags, keywords, group_id, created_at, updated_at,
-		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(deleted_at, '')
+		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(browser_language, ''), COALESCE(deleted_at, '')
 		FROM browser_profiles WHERE COALESCE(deleted_at, '') = '' ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("查询实例列表失败: %w", err)
@@ -68,7 +68,7 @@ func (d *SQLiteProfileDAO) ListDeleted() ([]*Profile, error) {
 		       COALESCE(memory_limit_mb, 0),
 		       launch_args,
 		       tags, keywords, group_id, created_at, updated_at,
-		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(deleted_at, '')
+		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(browser_language, ''), COALESCE(deleted_at, '')
 		FROM browser_profiles WHERE COALESCE(deleted_at, '') != '' ORDER BY deleted_at DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("查询回收站实例失败: %w", err)
@@ -96,7 +96,7 @@ func (d *SQLiteProfileDAO) GetById(profileId string) (*Profile, error) {
 		       COALESCE(memory_limit_mb, 0),
 		       launch_args,
 		       tags, keywords, group_id, created_at, updated_at,
-		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(deleted_at, '')
+		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(browser_language, ''), COALESCE(deleted_at, '')
 		FROM browser_profiles WHERE profile_id = ?`, profileId)
 	p, err := scanProfile(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -124,8 +124,8 @@ func (d *SQLiteProfileDAO) Upsert(profile *Profile) error {
 		INSERT INTO browser_profiles
 		  (profile_id, profile_name, user_data_dir, core_id, fingerprint_args,
 		   proxy_id, proxy_config, proxy_bind_source_id, proxy_bind_source_url, proxy_bind_name, proxy_bind_updated_at,
-		   memory_limit_mb, launch_args, tags, keywords, group_id, created_at, updated_at, restore_last_session, clear_cache_on_close, deleted_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		   memory_limit_mb, launch_args, tags, keywords, group_id, created_at, updated_at, restore_last_session, clear_cache_on_close, browser_language, deleted_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(profile_id) DO UPDATE SET
 		  profile_name     = excluded.profile_name,
 		  user_data_dir    = excluded.user_data_dir,
@@ -144,6 +144,7 @@ func (d *SQLiteProfileDAO) Upsert(profile *Profile) error {
 		  group_id         = excluded.group_id,
 		  restore_last_session = excluded.restore_last_session,
 		  clear_cache_on_close = excluded.clear_cache_on_close,
+		  browser_language = excluded.browser_language,
 		  deleted_at       = excluded.deleted_at,
 		  updated_at       = excluded.updated_at`,
 		profile.ProfileId, profile.ProfileName, profile.UserDataDir, profile.CoreId,
@@ -151,7 +152,7 @@ func (d *SQLiteProfileDAO) Upsert(profile *Profile) error {
 		profile.ProxyBindSourceID, profile.ProxyBindSourceURL, profile.ProxyBindName, profile.ProxyBindUpdatedAt,
 		normalizeMemoryLimitMB(profile.MemoryLimitMB), string(launchArgs), string(tags), string(keywords), profile.GroupId,
 		profile.CreatedAt, profile.UpdatedAt, NormalizeRestoreLastSessionMode(profile.RestoreLastSession),
-		NormalizeClearCacheOnCloseMode(profile.ClearCacheOnClose), profile.DeletedAt,
+		NormalizeClearCacheOnCloseMode(profile.ClearCacheOnClose), NormalizeBrowserLanguageMode(profile.BrowserLanguage), profile.DeletedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("保存实例配置失败: %w", err)
@@ -194,7 +195,7 @@ func (d *SQLiteProfileDAO) ListExpiredDeleted(expiredBefore string) ([]*Profile,
 		       COALESCE(memory_limit_mb, 0),
 		       launch_args,
 		       tags, keywords, group_id, created_at, updated_at,
-		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(deleted_at, '')
+		       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(browser_language, ''), COALESCE(deleted_at, '')
 		FROM browser_profiles WHERE COALESCE(deleted_at, '') != '' AND deleted_at <= ?`, expiredBefore)
 	if err != nil {
 		return nil, fmt.Errorf("查询过期回收站实例失败: %w", err)
@@ -253,7 +254,7 @@ func (d *SQLiteProfileDAO) ListByGroup(groupId string, includeChildren bool, chi
 			       COALESCE(memory_limit_mb, 0),
 			       launch_args,
 			       tags, keywords, group_id, created_at, updated_at,
-			       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(deleted_at, '')
+			       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(browser_language, ''), COALESCE(deleted_at, '')
 			FROM browser_profiles WHERE COALESCE(deleted_at, '') = '' AND group_id IN (%s) ORDER BY created_at ASC`, inClause), args...)
 	} else {
 		// 仅查询指定分组
@@ -265,7 +266,7 @@ func (d *SQLiteProfileDAO) ListByGroup(groupId string, includeChildren bool, chi
 			       COALESCE(memory_limit_mb, 0),
 			       launch_args,
 			       tags, keywords, group_id, created_at, updated_at,
-			       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(deleted_at, '')
+			       COALESCE(restore_last_session, ''), COALESCE(clear_cache_on_close, ''), COALESCE(browser_language, ''), COALESCE(deleted_at, '')
 			FROM browser_profiles WHERE COALESCE(deleted_at, '') = '' AND group_id = ? ORDER BY created_at ASC`, groupId)
 	}
 
@@ -322,7 +323,7 @@ func scanProfile(s scanner) (*Profile, error) {
 		&fingerprintArgsJSON, &p.ProxyId, &p.ProxyConfig,
 		&p.ProxyBindSourceID, &p.ProxyBindSourceURL, &p.ProxyBindName, &p.ProxyBindUpdatedAt,
 		&p.MemoryLimitMB, &launchArgsJSON, &tagsJSON, &keywordsJSON, &p.GroupId,
-		&p.CreatedAt, &p.UpdatedAt, &p.RestoreLastSession, &p.ClearCacheOnClose, &p.DeletedAt,
+		&p.CreatedAt, &p.UpdatedAt, &p.RestoreLastSession, &p.ClearCacheOnClose, &p.BrowserLanguage, &p.DeletedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -345,6 +346,7 @@ func scanProfile(s scanner) (*Profile, error) {
 	}
 	p.RestoreLastSession = NormalizeRestoreLastSessionMode(p.RestoreLastSession)
 	p.ClearCacheOnClose = NormalizeClearCacheOnCloseMode(p.ClearCacheOnClose)
+	p.BrowserLanguage = NormalizeBrowserLanguageMode(p.BrowserLanguage)
 	p.MemoryLimitMB = normalizeMemoryLimitMB(p.MemoryLimitMB)
 	return &p, nil
 }

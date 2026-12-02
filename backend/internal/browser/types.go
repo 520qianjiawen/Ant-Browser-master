@@ -17,6 +17,7 @@ type Profile struct {
 	CoreId             string   `json:"coreId"`
 	RestoreLastSession string   `json:"restoreLastSession"`
 	ClearCacheOnClose  string   `json:"clearCacheOnClose"`
+	BrowserLanguage    string   `json:"browserLanguage"`
 	FingerprintArgs    []string `json:"fingerprintArgs"`
 	ProxyId            string   `json:"proxyId"`
 	ProxyConfig        string   `json:"proxyConfig"`
@@ -52,6 +53,7 @@ type ProfileInput struct {
 	CoreId             string   `json:"coreId"`
 	RestoreLastSession string   `json:"restoreLastSession"`
 	ClearCacheOnClose  string   `json:"clearCacheOnClose"`
+	BrowserLanguage    string   `json:"browserLanguage"`
 	FingerprintArgs    []string `json:"fingerprintArgs"`
 	ProxyId            string   `json:"proxyId"`
 	ProxyConfig        string   `json:"proxyConfig"`
@@ -85,6 +87,7 @@ type Settings struct {
 	LightStartEnabled      bool     `json:"lightStartEnabled"`
 	RestoreLastSession     bool     `json:"restoreLastSession"`
 	ClearCacheOnClose      bool     `json:"clearCacheOnClose"`
+	DefaultBrowserLanguage string   `json:"defaultBrowserLanguage"`
 	StartReadyTimeoutMs    int      `json:"startReadyTimeoutMs"`
 	StartStableWindowMs    int      `json:"startStableWindowMs"`
 	DefaultConnectorType   string   `json:"defaultConnectorType"`

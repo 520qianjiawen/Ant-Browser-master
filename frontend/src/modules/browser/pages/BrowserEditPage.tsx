@@ -9,6 +9,7 @@ import { applyLocaleToFingerprintArgs, validateFingerprintArgs, withAdaptiveDefa
 import { TagInput } from '../components/TagInput'
 import { GroupSelector } from '../components/GroupSelector'
 import { ProxyPickerModal } from '../components/ProxyPickerModal'
+import { getProfileBrowserLanguageOptions } from '../constants/browserLanguage'
 
 const fallbackLowLaunchArgs = ['--disable-sync', '--no-first-run']
 const directProxyID = '__direct__'
@@ -249,6 +250,7 @@ export function BrowserEditPage() {
     coreId: '',
     restoreLastSession: '',
     clearCacheOnClose: '',
+    browserLanguage: '',
     fingerprintArgs: [],
     proxyId: directProxyID,
     proxyConfig: '',
@@ -264,6 +266,7 @@ export function BrowserEditPage() {
   const [groups, setGroups] = useState<BrowserGroup[]>([])
   const [launchArgsText, setLaunchArgsText] = useState('')
   const [allTags, setAllTags] = useState<string[]>([])
+  const [defaultBrowserLanguage, setDefaultBrowserLanguage] = useState('')
   const [saving, setSaving] = useState(false)
   const [proxyPickerOpen, setProxyPickerOpen] = useState(false)
   const [proxyMode, setProxyMode] = useState<ProxySourceMode>('pool')
@@ -295,6 +298,7 @@ export function BrowserEditPage() {
       setProxies(proxyList)
       setAllTags(tagList)
       setGroups(groupList)
+      setDefaultBrowserLanguage(settings.defaultBrowserLanguage || '')
 
       if (isCreate) {
         const resolved = resolvePoolProxySelection('', '', proxyList)
@@ -304,6 +308,8 @@ export function BrowserEditPage() {
           proxyId: resolved.proxyId || directProxyID,
           proxyConfig: '',
           restoreLastSession: '',
+          clearCacheOnClose: '',
+          browserLanguage: '',
           fingerprintArgs: withAdaptiveDefaultWindowSize(settings.defaultFingerprintArgs || []),
         }))
         setLaunchArgsText(resolvedDefaultLaunchArgs.join('\n'))
@@ -324,6 +330,7 @@ export function BrowserEditPage() {
         coreId: normalizedCoreId,
         restoreLastSession: current.restoreLastSession || '',
         clearCacheOnClose: current.clearCacheOnClose || '',
+        browserLanguage: current.browserLanguage || '',
         fingerprintArgs: current.fingerprintArgs,
         proxyId: resolvedProxy.proxyId,
         proxyConfig: resolvedProxy.proxyConfig,
@@ -396,6 +403,7 @@ export function BrowserEditPage() {
       coreId: formData.coreId,
       restoreLastSession: formData.restoreLastSession || '',
       clearCacheOnClose: formData.clearCacheOnClose || '',
+      browserLanguage: formData.browserLanguage || '',
       fingerprintArgs: formData.fingerprintArgs,
       tags: formData.tags,
       keywords: formData.keywords,
@@ -600,6 +608,13 @@ export function BrowserEditPage() {
               value={formData.clearCacheOnClose || ''}
               onChange={e => handleChange('clearCacheOnClose', e.target.value)}
               options={CLEAR_CACHE_ON_CLOSE_OPTIONS}
+            />
+          </FormItem>
+          <FormItem label="浏览器语言" hint="控制浏览器菜单与界面语言，不影响网页指纹语言">
+            <Select
+              value={formData.browserLanguage || ''}
+              onChange={e => handleChange('browserLanguage', e.target.value)}
+              options={getProfileBrowserLanguageOptions(defaultBrowserLanguage)}
             />
           </FormItem>
           <FormItem label="最大内存 MB">

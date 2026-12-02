@@ -1029,8 +1029,8 @@ func insertProfilePackageProfile(tx *sql.Tx, profile browser.Profile) error {
 		INSERT INTO browser_profiles (
 			profile_id, profile_name, user_data_dir, core_id, fingerprint_args, proxy_id, proxy_config,
 			proxy_bind_source_id, proxy_bind_source_url, proxy_bind_name, proxy_bind_updated_at, memory_limit_mb,
-			launch_args, tags, keywords, group_id, created_at, updated_at, restore_last_session, clear_cache_on_close, deleted_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			launch_args, tags, keywords, group_id, created_at, updated_at, restore_last_session, clear_cache_on_close, browser_language, deleted_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(profile_id) DO UPDATE SET
 			profile_name = excluded.profile_name,
 			user_data_dir = excluded.user_data_dir,
@@ -1051,11 +1051,12 @@ func insertProfilePackageProfile(tx *sql.Tx, profile browser.Profile) error {
 			updated_at = excluded.updated_at,
 			restore_last_session = excluded.restore_last_session,
 			clear_cache_on_close = excluded.clear_cache_on_close,
+			browser_language = excluded.browser_language,
 			deleted_at = excluded.deleted_at`,
 		profile.ProfileId, profile.ProfileName, profile.UserDataDir, profile.CoreId, string(fingerprintArgs), profile.ProxyId,
 		profile.ProxyConfig, profile.ProxyBindSourceID, profile.ProxyBindSourceURL, profile.ProxyBindName,
 		profile.ProxyBindUpdatedAt, profile.MemoryLimitMB, string(launchArgs), string(tags), string(keywords), profile.GroupId,
-		createdAt, updatedAt, profile.RestoreLastSession, profile.ClearCacheOnClose, profile.DeletedAt,
+		createdAt, updatedAt, profile.RestoreLastSession, profile.ClearCacheOnClose, browser.NormalizeBrowserLanguageMode(profile.BrowserLanguage), profile.DeletedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("恢复实例配置失败(%s): %w", profile.ProfileName, err)

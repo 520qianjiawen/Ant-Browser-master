@@ -19,6 +19,7 @@ const DEFAULT_BROWSER_SETTINGS: BrowserSettings = {
   lightStartEnabled: true,
   restoreLastSession: false,
   clearCacheOnClose: false,
+  defaultBrowserLanguage: '',
   startReadyTimeoutMs: 3000,
   startStableWindowMs: 1200,
   defaultConnectorType: 'xray',

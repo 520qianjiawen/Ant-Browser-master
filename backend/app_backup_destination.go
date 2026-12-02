@@ -28,13 +28,33 @@ func (a *App) BackupCreatePackage(input map[string]string) (map[string]interface
 		a.backupEmitExportProgress("error", 100, fmt.Sprintf("备份失败: %v", err))
 		return nil, err
 	}
+	backupScope, err := backupScopeFromInput(input)
+	if err != nil {
+		a.backupEmitExportProgress("error", 100, fmt.Sprintf("备份失败: %v", err))
+		return nil, err
+	}
 	profileIDs, err := backupProfileIDsFromInput(input)
 	if err != nil {
 		a.backupEmitExportProgress("error", 100, fmt.Sprintf("备份失败: %v", err))
 		return nil, err
 	}
+	if backupScope == "" {
+		if len(profileIDs) > 0 {
+			backupScope = backupScopeProfiles
+		} else {
+			backupScope = backupScopeFull
+		}
+	}
+	if backupScope == backupScopeProfiles && len(profileIDs) == 0 {
+		err = fmt.Errorf("请选择要备份的实例")
+		a.backupEmitExportProgress("error", 100, fmt.Sprintf("备份失败: %v", err))
+		return nil, err
+	}
+	if backupScope != backupScopeProfiles {
+		profileIDs = nil
+	}
 	profileNames := []string(nil)
-	if len(profileIDs) > 0 {
+	if backupScope == backupScopeProfiles && len(profileIDs) > 0 {
 		profiles, collectErr := a.collectProfilesForPackage(profileIDs)
 		if collectErr != nil {
 			return nil, collectErr
@@ -77,7 +97,7 @@ func (a *App) BackupCreatePackage(input map[string]string) (map[string]interface
 	var temporaryRoot string
 	if localEnabled {
 		a.backupEmitExportProgress("starting", 0, "等待选择本地备份路径...")
-		defaultName := backupPackageDefaultName(len(profileIDs) > 0, profileNames, time.Now())
+		defaultName := backupPackageDefaultNameForScope(backupScope, profileNames, time.Now())
 		var cancelled bool
 		packagePath, cancelled, err = a.backupResolveLocalPackagePath(defaultName, "保存本地备份")
 		if err != nil {
@@ -98,13 +118,16 @@ func (a *App) BackupCreatePackage(input map[string]string) (map[string]interface
 			return nil, fmt.Errorf("创建临时备份目录失败: %w", err)
 		}
 		defer os.RemoveAll(temporaryRoot)
-		packagePath = filepath.Join(temporaryRoot, backupTemporaryPackageName(len(profileIDs) > 0, profileNames, time.Now()))
+		packagePath = filepath.Join(temporaryRoot, backupTemporaryPackageNameForScope(backupScope, profileNames, time.Now()))
 	}
 
 	var result map[string]interface{}
-	if len(profileIDs) > 0 {
+	switch backupScope {
+	case backupScopeProfiles:
 		result, err = a.backupExportProfilePackageToPath(packagePath, profileIDs)
-	} else {
+	case backupScopeProxiesExtensions:
+		result, err = a.backupExportProxiesAndExtensionsPackageToPath(packagePath)
+	default:
 		result, err = a.backupExportPackageToPath(packagePath)
 	}
 	if err != nil {
@@ -142,7 +165,7 @@ func (a *App) BackupCreatePackage(input map[string]string) (map[string]interface
 	remoteErrors := make([]string, 0, len(remoteTargets))
 	remoteNames := make([]string, 0, len(remoteTargets))
 	remoteFileName := filepath.Base(packagePath)
-	if len(profileIDs) > 0 {
+	if backupScope == backupScopeProfiles {
 		remoteFileName = backupProfilePackageFileName(profileNames, time.Now(), true)
 	}
 	for _, target := range remoteTargets {

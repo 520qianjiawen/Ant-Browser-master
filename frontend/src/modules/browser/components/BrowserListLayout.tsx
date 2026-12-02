@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Archive, CheckCircle, ChevronRight, ChevronUp, Edit2, LayoutGrid, List, Play, Plus, RefreshCw, Sliders, Star, Trash2, Upload, XCircle } from 'lucide-react'
 
-import { Button, Card, FormItem, Input, Modal, Switch, Table, Textarea } from '../../../shared/components'
+import { Button, Card, FormItem, Input, Modal, Select, Switch, Table, Textarea } from '../../../shared/components'
 import type { TableColumn } from '../../../shared/components/Table'
 
 import type { BrowserCore, BrowserCoreInput, BrowserGroupWithCount, BrowserProxy, BrowserSettings } from '../types'
+import { DEFAULT_BROWSER_LANGUAGE_OPTIONS } from '../constants/browserLanguage'
 import { InstanceFilterBar } from './InstanceFilterBar'
 import type { InstanceFilters } from './InstanceFilterBar'
 
@@ -298,6 +299,13 @@ export function BrowserListSettingsModal({
               onChange={(checked) => onSettingsChange({ clearCacheOnClose: checked })}
             />
           </div>
+        </FormItem>
+        <FormItem label="默认浏览器语言" hint="控制未单独覆盖的实例菜单与界面语言">
+          <Select
+            value={settings.defaultBrowserLanguage || ''}
+            onChange={(event) => onSettingsChange({ defaultBrowserLanguage: event.target.value })}
+            options={DEFAULT_BROWSER_LANGUAGE_OPTIONS}
+          />
         </FormItem>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
           <FormItem label="启动就绪超时（毫秒）">

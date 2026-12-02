@@ -18,6 +18,7 @@ import { CookieManagerCard } from '../components/CookieManagerCard'
 import { SnapshotTab } from '../components/SnapshotTab'
 import { resolveActionErrorMessage, resolveActionFeedback } from '../utils/actionErrors'
 import { warmupProfileProxyBeforeStart } from '../utils/proxyWarmup'
+import { formatProfileBrowserLanguageLabel } from '../constants/browserLanguage'
 
 const resolveRuntimeStatus = (running: boolean, debugReady: boolean, lastError = '') => {
   if (!running && lastError.trim()) return { variant: 'error' as const, label: '异常' }
@@ -290,6 +291,10 @@ export function BrowserDetailPage() {
                 <div className="flex justify-between">
                   <span>内核</span>
                   <span>{profile.coreId || '默认'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>浏览器语言</span>
+                  <span>{formatProfileBrowserLanguageLabel(profile.browserLanguage)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>代理配置</span>

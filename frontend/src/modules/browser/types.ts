@@ -5,6 +5,7 @@ export interface BrowserProfile {
   coreId: string
   restoreLastSession?: '' | 'enabled' | 'disabled' | string
   clearCacheOnClose?: '' | 'enabled' | 'disabled' | string
+  browserLanguage?: string
   fingerprintArgs: string[]
   proxyId: string
   proxyConfig: string
@@ -39,6 +40,7 @@ export interface BrowserProfileInput {
   coreId: string
   restoreLastSession?: '' | 'enabled' | 'disabled' | string
   clearCacheOnClose?: '' | 'enabled' | 'disabled' | string
+  browserLanguage?: string
   fingerprintArgs: string[]
   proxyId: string
   proxyConfig: string
@@ -236,6 +238,7 @@ export interface BrowserSettings {
   lightStartEnabled: boolean
   restoreLastSession: boolean
   clearCacheOnClose: boolean
+  defaultBrowserLanguage?: string
   startReadyTimeoutMs: number
   startStableWindowMs: number
   // xray 表示 Xray + sing-box 组合连接栈；mihomo 表示独立 Mihomo 连接栈。

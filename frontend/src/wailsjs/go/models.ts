@@ -1366,6 +1366,7 @@ export namespace backup {
 	}
 	export class Manifest {
 	    format: string;
+	    packageType?: string;
 	    manifestVersion: number;
 	    createdAt: string;
 	    app: ManifestAppInfo;
@@ -1378,6 +1379,7 @@ export namespace backup {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.format = source["format"];
+	        this.packageType = source["packageType"];
 	        this.manifestVersion = source["manifestVersion"];
 	        this.createdAt = source["createdAt"];
 	        this.app = this.convertValues(source["app"], ManifestAppInfo);
@@ -1654,6 +1656,7 @@ export namespace browser {
 	    coreId: string;
 	    restoreLastSession: string;
 	    clearCacheOnClose: string;
+	    browserLanguage: string;
 	    fingerprintArgs: string[];
 	    proxyId: string;
 	    proxyConfig: string;
@@ -1693,6 +1696,7 @@ export namespace browser {
 	        this.coreId = source["coreId"];
 	        this.restoreLastSession = source["restoreLastSession"];
 	        this.clearCacheOnClose = source["clearCacheOnClose"];
+	        this.browserLanguage = source["browserLanguage"];
 	        this.fingerprintArgs = source["fingerprintArgs"];
 	        this.proxyId = source["proxyId"];
 	        this.proxyConfig = source["proxyConfig"];
@@ -1759,6 +1763,7 @@ export namespace browser {
 	    coreId: string;
 	    restoreLastSession: string;
 	    clearCacheOnClose: string;
+	    browserLanguage: string;
 	    fingerprintArgs: string[];
 	    proxyId: string;
 	    proxyConfig: string;
@@ -1779,6 +1784,7 @@ export namespace browser {
 	        this.coreId = source["coreId"];
 	        this.restoreLastSession = source["restoreLastSession"];
 	        this.clearCacheOnClose = source["clearCacheOnClose"];
+	        this.browserLanguage = source["browserLanguage"];
 	        this.fingerprintArgs = source["fingerprintArgs"];
 	        this.proxyId = source["proxyId"];
 	        this.proxyConfig = source["proxyConfig"];
@@ -1797,6 +1803,7 @@ export namespace browser {
 	    lightStartEnabled: boolean;
 	    restoreLastSession: boolean;
 	    clearCacheOnClose: boolean;
+	    defaultBrowserLanguage: string;
 	    startReadyTimeoutMs: number;
 	    startStableWindowMs: number;
 	    defaultConnectorType: string;
@@ -1814,6 +1821,7 @@ export namespace browser {
 	        this.lightStartEnabled = source["lightStartEnabled"];
 	        this.restoreLastSession = source["restoreLastSession"];
 	        this.clearCacheOnClose = source["clearCacheOnClose"];
+	        this.defaultBrowserLanguage = source["defaultBrowserLanguage"];
 	        this.startReadyTimeoutMs = source["startReadyTimeoutMs"];
 	        this.startStableWindowMs = source["startStableWindowMs"];
 	        this.defaultConnectorType = source["defaultConnectorType"];

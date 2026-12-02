@@ -201,6 +201,7 @@ type BrowserConfig struct {
 	LightStartEnabled      *bool                  `yaml:"light_start_enabled,omitempty"`
 	RestoreLastSession     bool                   `yaml:"restore_last_session"`
 	ClearCacheOnClose      bool                   `yaml:"clear_cache_on_close"`
+	DefaultBrowserLanguage string                 `yaml:"default_browser_language,omitempty"`
 	StartReadyTimeoutMs    int                    `yaml:"start_ready_timeout_ms,omitempty"`
 	StartStableWindowMs    int                    `yaml:"start_stable_window_ms,omitempty"`
 	DefaultBookmarks       []BrowserBookmark      `yaml:"default_bookmarks,omitempty"`
@@ -260,6 +261,7 @@ type BrowserProfileConfig struct {
 	CoreId             string   `yaml:"core_id" json:"coreId"`
 	RestoreLastSession string   `yaml:"restore_last_session,omitempty" json:"restoreLastSession,omitempty"`
 	ClearCacheOnClose  string   `yaml:"clear_cache_on_close,omitempty" json:"clearCacheOnClose,omitempty"`
+	BrowserLanguage    string   `yaml:"browser_language,omitempty" json:"browserLanguage,omitempty"`
 	FingerprintArgs    []string `yaml:"fingerprint_args" json:"fingerprintArgs"`
 	ProxyId            string   `yaml:"proxy_id" json:"proxyId"`
 	ProxyConfig        string   `yaml:"proxy_config" json:"proxyConfig"`

@@ -39,6 +39,8 @@ type browserStartPlan struct {
 	maxStartAttempts     int
 	totalReadyTimeout    time.Duration
 	autoLocation         *sunBrowserAutoLocation
+	uiLanguageMode       string
+	uiLanguageValue      string
 }
 
 var clearBrowserSessionRestoreData = browser.ClearSessionRestoreData
@@ -234,12 +236,29 @@ func (a *App) prepareBrowserStartPlan(input browserStartInput, profile *BrowserP
 		return nil, startErr
 	}
 
-	instanceArgs := browser.AdaptCoreLaunchArgs(chromeBinaryPath, buildBrowserLaunchArgs(userDataDir, assignedDebugPort, effectiveProxy, fingerprintLaunchArgs, sanitizedProfileLaunchArgs, sanitizedExtraLaunchArgs, launchTargets, restoreLastSession))
+	uiLanguageMode, uiLanguageValue := resolveProfileBrowserUILanguage(profile, a.config, fingerprintExpectedArgs)
+	instanceArgs := applyBrowserUILanguageArgs(
+		browser.AdaptCoreLaunchArgs(chromeBinaryPath, buildBrowserLaunchArgs(userDataDir, assignedDebugPort, effectiveProxy, fingerprintLaunchArgs, sanitizedProfileLaunchArgs, sanitizedExtraLaunchArgs, launchTargets, restoreLastSession)),
+		uiLanguageMode,
+		uiLanguageValue,
+	)
 	// 插件持久安装助手进程复用实例的调试端口与代理/指纹参数：
 	// 若此时实例浏览器尚未运行，安装助手进程就是实例浏览器本身，
 	// 缺少调试端口会导致后续正式启动被 Chrome 单实例交接、误报“就绪前退出”。
-	extensionInstallArgs := browser.AdaptCoreLaunchArgs(chromeBinaryPath, buildBrowserLaunchArgs(userDataDir, assignedDebugPort, effectiveProxy, fingerprintLaunchArgs, sanitizedProfileLaunchArgs, sanitizedExtraLaunchArgs, nil, restoreLastSession))
+	extensionInstallArgs := applyBrowserUILanguageArgs(
+		browser.AdaptCoreLaunchArgs(chromeBinaryPath, buildBrowserLaunchArgs(userDataDir, assignedDebugPort, effectiveProxy, fingerprintLaunchArgs, sanitizedProfileLaunchArgs, sanitizedExtraLaunchArgs, nil, restoreLastSession)),
+		uiLanguageMode,
+		uiLanguageValue,
+	)
+	restoreExtensionUILang, uiLangErr := acquireMacBrowserUILanguageOverride(chromeBinaryPath, uiLanguageMode, uiLanguageValue)
+	if uiLangErr != nil {
+		logger.New("Browser").Warn("应用浏览器语言环境失败",
+			logger.F("profile_id", input.ProfileID),
+			logger.F("error", uiLangErr.Error()),
+		)
+	}
 	extensionLaunchArgs, extensionWarnings := a.browserMgr.PrepareProfileExtensions(profile, chromeBinaryPath, userDataDir, extensionInstallArgs)
+	restoreExtensionUILang()
 	if len(extensionLaunchArgs) > 0 {
 		instanceArgs = append(instanceArgs, extensionLaunchArgs...)
 	}
@@ -262,6 +281,8 @@ func (a *App) prepareBrowserStartPlan(input browserStartInput, profile *BrowserP
 		maxStartAttempts:     maxStartAttempts,
 		totalReadyTimeout:    totalReadyTimeout,
 		autoLocation:         autoLocation,
+		uiLanguageMode:       uiLanguageMode,
+		uiLanguageValue:      uiLanguageValue,
 	}, nil
 }
 

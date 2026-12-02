@@ -22,6 +22,7 @@ func (a *App) GetBrowserSettings() BrowserSettings {
 		LightStartEnabled:      browserLightStartEnabled(a.config),
 		RestoreLastSession:     a.config.Browser.RestoreLastSession,
 		ClearCacheOnClose:      a.config.Browser.ClearCacheOnClose,
+		DefaultBrowserLanguage: browser.NormalizeDefaultBrowserLanguage(a.config.Browser.DefaultBrowserLanguage),
 		StartReadyTimeoutMs:    browserStartReadyTimeoutMillis(a.config),
 		StartStableWindowMs:    browserStartStableWindowMillis(a.config),
 		DefaultConnectorType:   config.NormalizeBrowserConnectorType(a.config.Browser.DefaultConnectorType),
@@ -42,6 +43,7 @@ func (a *App) SaveBrowserSettings(settings BrowserSettings) error {
 	a.config.Browser.LightStartEnabled = &lightStartEnabled
 	a.config.Browser.RestoreLastSession = settings.RestoreLastSession
 	a.config.Browser.ClearCacheOnClose = settings.ClearCacheOnClose
+	a.config.Browser.DefaultBrowserLanguage = browser.NormalizeDefaultBrowserLanguage(settings.DefaultBrowserLanguage)
 	a.config.Browser.DefaultConnectorType = config.NormalizeBrowserConnectorType(settings.DefaultConnectorType)
 	if settings.StartReadyTimeoutMs > 0 {
 		a.config.Browser.StartReadyTimeoutMs = settings.StartReadyTimeoutMs

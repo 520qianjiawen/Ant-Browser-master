@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Badge, Button, Card } from '../../../../shared/components'
 import type { BrowserSettings } from '../../types'
+import { formatDefaultBrowserLanguageLabel } from '../../constants/browserLanguage'
 
 interface CoreSettingsCardProps {
   settings: BrowserSettings
@@ -90,8 +91,8 @@ export function CoreSettingsCard({ settings, onEdit }: CoreSettingsCardProps) {
           </div>
         </div>
 
-        {/* 第二行：核心参数与阈值（4列等高规整卡片，单位水平对齐不折行） */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* 第二行：核心参数与阈值（5列等高规整卡片，单位水平对齐不折行） */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* 用户数据根目录 */}
           <div className="p-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-muted)]/40 space-y-1">
             <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] font-medium">
@@ -146,6 +147,19 @@ export function CoreSettingsCard({ settings, onEdit }: CoreSettingsCardProps) {
                   (+{settings.defaultStartUrls.length - 1})
                 </span>
               )}
+            </div>
+          </div>
+          {/* 默认浏览器语言 */}
+          <div className="p-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-muted)]/40 space-y-1">
+            <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] font-medium">
+              <Globe className="w-3.5 h-3.5" />
+              <span>默认浏览器语言</span>
+            </div>
+            <div
+              className="text-xs text-[var(--color-text-primary)] font-semibold truncate py-0.5"
+              title={formatDefaultBrowserLanguageLabel(settings.defaultBrowserLanguage)}
+            >
+              {formatDefaultBrowserLanguageLabel(settings.defaultBrowserLanguage)}
             </div>
           </div>
         </div>

@@ -30,6 +30,7 @@ func (m *Manager) Update(profileId string, input ProfileInput) (*Profile, error)
 	profile.CoreId = normalizeProfileCoreID(input.CoreId)
 	profile.RestoreLastSession = NormalizeRestoreLastSessionMode(input.RestoreLastSession)
 	profile.ClearCacheOnClose = NormalizeClearCacheOnCloseMode(input.ClearCacheOnClose)
+	profile.BrowserLanguage = NormalizeBrowserLanguageMode(input.BrowserLanguage)
 	profile.FingerprintArgs = input.FingerprintArgs
 	if resolvedProxy.HasSelectedProxy {
 		_ = BindProfileToProxy(profile, resolvedProxy.SelectedProxy, true)

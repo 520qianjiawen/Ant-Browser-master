@@ -289,6 +289,7 @@ func DefaultConfig() *Config {
 			LightStartEnabled:      boolPtr(true),
 			RestoreLastSession:     false,
 			ClearCacheOnClose:      false,
+			DefaultBrowserLanguage: "",
 			StartReadyTimeoutMs:    3000,
 			StartStableWindowMs:    1200,
 			DefaultConnectorType:   BrowserConnectorXray,

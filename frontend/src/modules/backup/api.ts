@@ -34,7 +34,7 @@ export interface BackupActionResult {
   requiresProfileImportConfirmation?: boolean
   profileImportPreview?: BrowserProfilePackageImportPreview
   warnings?: string[]
-  packageType?: 'full' | 'profile' | string
+  packageType?: 'full' | 'profile' | 'proxies_extensions' | string
   failedComponents?: Array<{
     componentId?: string
     componentName?: string
@@ -78,21 +78,27 @@ const getBindings = async () => {
   }
 }
 
+export type BackupScope = 'full' | 'profiles' | 'proxies_extensions'
+
 export async function createBackupPackage(
   destinations: BackupDestinationSelection,
   profileIds: string[] = [],
+  scope?: BackupScope,
 ): Promise<BackupActionResult> {
   const bindings: any = await getBindings()
   if (!bindings?.BackupCreatePackage) {
     throw new Error('当前环境不支持统一备份接口')
   }
-  const payload: Record<string, string> = {}
+  const resolvedScope: BackupScope = scope || (profileIds.length > 0 ? 'profiles' : 'full')
+  const payload: Record<string, string> = {
+    scope: resolvedScope,
+  }
   for (const [channelId, enabled] of Object.entries(destinations)) {
     if (typeof enabled === 'boolean') {
       payload[channelId] = String(enabled)
     }
   }
-  if (profileIds.length > 0) {
+  if (resolvedScope === 'profiles' && profileIds.length > 0) {
     payload.profileIds = JSON.stringify(profileIds)
   }
   return (await bindings.BackupCreatePackage(payload)) || {}

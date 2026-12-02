@@ -13,6 +13,7 @@ import {
   fetchLocalBackupSettings,
   importSystemConfig,
 } from './api'
+import type { BackupScope } from './api'
 import { BackupTypeModal } from './components/BackupTypeModal'
 import type { BackupTypeSelection } from './components/BackupTypeModal'
 import { BackupScopeModal } from './components/BackupScopeModal'
@@ -65,6 +66,7 @@ export function BackupPage() {
   const [gdriveConnection, setGDriveConnection] = useState<GDriveConnection | null>(null)
   const [localBackupDirectory, setLocalBackupDirectory] = useState('')
   const [pendingBackupTypes, setPendingBackupTypes] = useState<BackupTypeSelection | null>(null)
+  const [pendingScope, setPendingScope] = useState<BackupScope>('full')
   const [pendingProfileIds, setPendingProfileIds] = useState<string[]>([])
   const openListConfigurationCompletedRef = useRef(false)
   const openListConfiguredConnectionRef = useRef<OpenListConnection | null>(null)
@@ -147,7 +149,9 @@ export function BackupPage() {
     if (!resume?.pendingBackupTypes) return
 
     setPendingBackupTypes(resume.pendingBackupTypes)
-    setPendingProfileIds(Array.isArray(resume.pendingProfileIds) ? resume.pendingProfileIds : [])
+    const resumedProfileIds = Array.isArray(resume.pendingProfileIds) ? resume.pendingProfileIds : []
+    setPendingProfileIds(resumedProfileIds)
+    setPendingScope(resume.pendingScope || (resumedProfileIds.length > 0 ? 'profiles' : 'full'))
     if (resume.openListConnection !== undefined) {
       setOpenListConnection(resume.openListConnection)
     }
@@ -157,12 +161,12 @@ export function BackupPage() {
     navigate(location.pathname, { replace: true, state: null })
   }, [location.key, location.pathname, location.state, navigate])
 
-  const handleBackup = async (destinations: BackupTypeSelection, profileIds: string[]) => {
+  const handleBackup = async (destinations: BackupTypeSelection, profileIds: string[], scope: BackupScope = 'full') => {
     setActionLoading('export')
     setExportLogs([])
     setExportProgress({ phase: 'starting', progress: 0, message: '准备备份...' })
     try {
-      const res = await createBackupPackage(destinations, profileIds)
+      const res = await createBackupPackage(destinations, profileIds, scope)
       if (res.cancelled) {
         setExportProgress(null)
         setExportLogs([])
@@ -216,7 +220,8 @@ export function BackupPage() {
     }
   }
 
-  const handleBackupScopeConfirm = (profileIds: string[]) => {
+  const handleBackupScopeConfirm = ({ scope, profileIds }: { scope: BackupScope; profileIds: string[] }) => {
+    setPendingScope(scope)
     setPendingProfileIds(profileIds)
     setBackupScopeModalOpen(false)
     setBackupTypeModalOpen(true)
@@ -243,7 +248,7 @@ export function BackupPage() {
     if (destinations.s3 === true && !s3Connection) {
       setBackupTypeModalOpen(false)
       navigate('/system/backup/s3', {
-        state: createBackupRouteState(destinations, pendingProfileIds, configuredOpenListConnection, s3Connection),
+        state: createBackupRouteState(destinations, pendingProfileIds, configuredOpenListConnection, s3Connection, pendingScope),
       })
       toast.info('请先配置 S3，再开始备份')
       return
@@ -255,10 +260,12 @@ export function BackupPage() {
       return
     }
 
+    const scope = pendingScope
     const profileIds = pendingProfileIds
     setPendingBackupTypes(null)
+    setPendingScope('full')
     setPendingProfileIds([])
-    void handleBackup(destinations, profileIds)
+    void handleBackup(destinations, profileIds, scope)
   }, [
     backupScopeModalOpen,
     channelConfigModalOpen,
@@ -271,6 +278,7 @@ export function BackupPage() {
     openListConnection,
     localBackupDirectory,
     pendingBackupTypes,
+    pendingScope,
     pendingProfileIds,
     s3Connection,
   ])
@@ -296,7 +304,7 @@ export function BackupPage() {
       setPendingBackupTypes(destinations)
       setBackupTypeModalOpen(false)
       navigate('/system/backup/s3', {
-        state: createBackupRouteState(destinations, pendingProfileIds, openListConnection, s3Connection),
+        state: createBackupRouteState(destinations, pendingProfileIds, openListConnection, s3Connection, pendingScope),
       })
       toast.info('请先配置 S3，再开始备份')
       return
@@ -308,11 +316,13 @@ export function BackupPage() {
       toast.info('请先授权 Google Drive，再开始备份')
       return
     }
+    const scope = pendingScope
     const profileIds = pendingProfileIds
     setPendingBackupTypes(null)
+    setPendingScope('full')
     setPendingProfileIds([])
     setBackupTypeModalOpen(false)
-    void handleBackup(destinations, profileIds)
+    void handleBackup(destinations, profileIds, scope)
   }
 
   const handleImportSystem = async () => {
@@ -559,6 +569,7 @@ export function BackupPage() {
           setChannelConfigModalOpen(false)
           if (!pendingBackupTypes?.local || !localBackupDirectory.trim()) {
             setPendingBackupTypes(null)
+            setPendingScope('full')
             setPendingProfileIds([])
           }
         }}
@@ -586,6 +597,7 @@ export function BackupPage() {
         onClose={() => {
           setBackupTypeModalOpen(false)
           setPendingBackupTypes(null)
+          setPendingScope('full')
           setPendingProfileIds([])
         }}
         onConfirm={handleBackupTypeConfirm}
@@ -618,9 +630,11 @@ export function BackupPage() {
 
       <BackupScopeModal
         open={backupScopeModalOpen}
+        initialScope={pendingScope}
         initialProfileIds={pendingProfileIds}
         onClose={() => {
           setBackupScopeModalOpen(false)
+          setPendingScope('full')
           setPendingProfileIds([])
         }}
         onConfirm={handleBackupScopeConfirm}
@@ -645,6 +659,7 @@ export function BackupPage() {
           setOpenListConfigModalOpen(false)
           if (!configured) {
             setPendingBackupTypes(null)
+            setPendingScope('full')
             setPendingProfileIds([])
             openListConfiguredConnectionRef.current = null
           }

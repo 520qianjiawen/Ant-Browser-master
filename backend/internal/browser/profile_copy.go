@@ -89,6 +89,7 @@ func (m *Manager) copyProfile(profileId string, newName string, fingerprintResol
 		CoreId:             normalizeProfileCoreID(src.CoreId),
 		RestoreLastSession: NormalizeRestoreLastSessionMode(src.RestoreLastSession),
 		ClearCacheOnClose:  NormalizeClearCacheOnCloseMode(src.ClearCacheOnClose),
+		BrowserLanguage:    NormalizeBrowserLanguageMode(src.BrowserLanguage),
 		FingerprintArgs:    fingerprintResolver(src),
 		ProxyId:            src.ProxyId,
 		ProxyConfig:        src.ProxyConfig,

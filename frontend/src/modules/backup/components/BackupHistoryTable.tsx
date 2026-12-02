@@ -223,6 +223,7 @@ function sourceLabel(source: BackupHistorySource) {
 
 function backupPackageTypeLabel(item: BackupPackageInfo) {
   if (item.packageType === 'full') return '全量备份'
+  if (item.packageType === 'proxies_extensions') return '仅代理与插件'
   if (item.packageType === 'profile') {
     const count = item.profileCount || item.profileNames?.length || 0
     if (count === 1) return '单实例备份'
@@ -259,6 +260,9 @@ function renderBackupPackageType(item: BackupHistoryItem) {
 function renderBackupPackageContent(item: BackupHistoryItem) {
   if (item.source === 'local' && (item.metadataOrphan || item.metadataAvailable !== true)) {
     return <span className="text-[var(--color-text-muted)]">—</span>
+  }
+  if (item.packageType === 'proxies_extensions') {
+    return <span className="text-[var(--color-text-secondary)]">代理节点与扩展程序</span>
   }
   if (item.packageType !== 'profile') {
     return <span className="text-[var(--color-text-muted)]">—</span>

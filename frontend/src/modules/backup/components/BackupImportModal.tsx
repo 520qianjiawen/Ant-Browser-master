@@ -127,7 +127,7 @@ export function BackupImportModal({
       )}
     >
       <div className="space-y-3 text-sm text-[var(--color-text-secondary)]">
-        <p className="text-xs text-[var(--color-text-muted)]">支持全量备份和实例备份；当前数据不会被清空。</p>
+        <p className="text-xs text-[var(--color-text-muted)]">支持全量备份、仅代理与插件和实例备份；当前数据不会被清空。</p>
         {importProgress && (
           <BackupProgressPanel progress={importProgress} loadingLabel="导入中" />
         )}

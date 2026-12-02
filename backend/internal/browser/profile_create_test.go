@@ -65,6 +65,29 @@ func TestCreateNormalizesClearCacheOnCloseMode(t *testing.T) {
 	}
 }
 
+func TestCreateNormalizesBrowserLanguageMode(t *testing.T) {
+	manager := NewManager(&config.Config{}, t.TempDir())
+	for _, tc := range []struct {
+		input string
+		want  string
+	}{
+		{"", BrowserLanguageFollow},
+		{"default", BrowserLanguageFollow},
+		{"system", BrowserLanguageSystem},
+		{"auto", BrowserLanguageFingerprint},
+		{"en_us", "en-US"},
+		{"zh-cn", "zh-CN"},
+	} {
+		profile, err := manager.Create(ProfileInput{ProfileName: "test-" + tc.input, BrowserLanguage: tc.input})
+		if err != nil {
+			t.Fatalf("Create(%q) returned error: %v", tc.input, err)
+		}
+		if profile.BrowserLanguage != tc.want {
+			t.Fatalf("Create(%q) browserLanguage = %q, want %q", tc.input, profile.BrowserLanguage, tc.want)
+		}
+	}
+}
+
 func assertStringSliceContains(t *testing.T, values []string, expected string) {
 	t.Helper()
 	for _, value := range values {

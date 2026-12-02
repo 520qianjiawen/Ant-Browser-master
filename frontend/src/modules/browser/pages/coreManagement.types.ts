@@ -17,6 +17,7 @@ export interface CoreSettingsForm {
   lightStartEnabled: boolean
   restoreLastSession: boolean
   clearCacheOnClose: boolean
+  defaultBrowserLanguage: string
   startReadyTimeoutMs: number
   startStableWindowMs: number
 }

@@ -29,6 +29,7 @@ export function CoreManagementPage() {
     lightStartEnabled: true,
     restoreLastSession: false,
     clearCacheOnClose: false,
+    defaultBrowserLanguage: '',
     startReadyTimeoutMs: 3000,
     startStableWindowMs: 1200,
     defaultConnectorType: 'xray',
@@ -42,6 +43,7 @@ export function CoreManagementPage() {
     lightStartEnabled: true,
     restoreLastSession: false,
     clearCacheOnClose: false,
+    defaultBrowserLanguage: '',
     startReadyTimeoutMs: 3000,
     startStableWindowMs: 1200,
   })
@@ -564,6 +566,7 @@ export function CoreManagementPage() {
       lightStartEnabled: settings.lightStartEnabled,
       restoreLastSession: settings.restoreLastSession,
       clearCacheOnClose: settings.clearCacheOnClose,
+      defaultBrowserLanguage: settings.defaultBrowserLanguage || '',
       startReadyTimeoutMs: settings.startReadyTimeoutMs,
       startStableWindowMs: settings.startStableWindowMs,
     })
@@ -582,6 +585,7 @@ export function CoreManagementPage() {
         lightStartEnabled: settingsForm.lightStartEnabled,
         restoreLastSession: settingsForm.restoreLastSession,
         clearCacheOnClose: settingsForm.clearCacheOnClose,
+        defaultBrowserLanguage: settingsForm.defaultBrowserLanguage || '',
         startReadyTimeoutMs: Math.max(1000, Number(settingsForm.startReadyTimeoutMs) || 3000),
         startStableWindowMs: Math.max(0, Number(settingsForm.startStableWindowMs) || 1200),
         defaultConnectorType: settings.defaultConnectorType || 'xray',

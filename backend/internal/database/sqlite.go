@@ -266,6 +266,13 @@ var migrations = []migration{
 			`ALTER TABLE browser_profiles ADD COLUMN clear_cache_on_close TEXT NOT NULL DEFAULT ''`,
 		},
 	},
+	{
+		version: 19,
+		desc:    "实例表添加浏览器语言覆盖字段",
+		stmts: []string{
+			`ALTER TABLE browser_profiles ADD COLUMN browser_language TEXT NOT NULL DEFAULT ''`,
+		},
+	},
 	// ── 新版本在此追加，格式：
 	// {
 	//     version: 4,

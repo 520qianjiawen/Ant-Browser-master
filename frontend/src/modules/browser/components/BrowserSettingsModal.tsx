@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { CheckCircle, Edit2, Plus, Star, Trash2, XCircle } from 'lucide-react'
-import { Button, Card, FormItem, Input, Modal, Switch, Table, Textarea, toast } from '../../../shared/components'
+import { Button, Card, FormItem, Input, Modal, Select, Switch, Table, Textarea, toast } from '../../../shared/components'
 import type { TableColumn } from '../../../shared/components/Table'
 import type { BrowserCore, BrowserCoreInput, BrowserSettings } from '../types'
+import { DEFAULT_BROWSER_LANGUAGE_OPTIONS } from '../constants/browserLanguage'
 import {
   deleteBrowserCore,
   saveBrowserCore,
@@ -155,6 +156,13 @@ export function BrowserSettingsModal({ open, onClose, settings: initSettings, co
               </div>
               <Switch checked={settings.clearCacheOnClose} onChange={checked => setSettings(prev => ({ ...prev, clearCacheOnClose: checked }))} />
             </div>
+          </FormItem>
+          <FormItem label="默认浏览器语言" hint="控制未单独覆盖的实例菜单与界面语言">
+            <Select
+              value={settings.defaultBrowserLanguage || ''}
+              onChange={e => setSettings(prev => ({ ...prev, defaultBrowserLanguage: e.target.value }))}
+              options={DEFAULT_BROWSER_LANGUAGE_OPTIONS}
+            />
           </FormItem>
         </div>
       </Modal>

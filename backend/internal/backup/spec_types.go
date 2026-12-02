@@ -50,6 +50,7 @@ type Scope struct {
 // Manifest 用于写入 zip 根目录下的 manifest.json。
 type Manifest struct {
 	Format          string          `json:"format"`
+	PackageType     string          `json:"packageType,omitempty"`
 	ManifestVersion int             `json:"manifestVersion"`
 	CreatedAt       string          `json:"createdAt"`
 	App             ManifestAppInfo `json:"app"`

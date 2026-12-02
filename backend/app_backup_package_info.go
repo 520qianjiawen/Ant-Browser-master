@@ -71,8 +71,12 @@ func inspectBackupPackage(zipPath string) (backupPackageInspection, error) {
 		if err != nil {
 			return backupPackageInspection{}, err
 		}
+		packageType := `full`
+		if strings.EqualFold(strings.TrimSpace(manifest.PackageType), backupScopeProxiesExtensions) {
+			packageType = backupScopeProxiesExtensions
+		}
 		return backupPackageInspection{
-			info:            backupPackageInfo{PackageType: `full`},
+			info:            backupPackageInfo{PackageType: packageType},
 			fullManifest:    &manifest,
 			includedEntries: includedEntries,
 			skippedEntries:  skippedEntries,
