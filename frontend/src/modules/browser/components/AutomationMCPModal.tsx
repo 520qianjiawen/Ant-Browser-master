@@ -22,6 +22,7 @@ export function AutomationMCPModal({ open, onClose }: AutomationMCPModalProps) {
   const [error, setError] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [installResults, setInstallResults] = useState<AutomationMCPInstallClientResult[]>([]);
+  const [snippetTab, setSnippetTab] = useState<"json" | "toml">("json");
 
   const applyDefaultSelection = (clients: AutomationMCPClientStatus[]) => {
     const preselected = clients
@@ -90,9 +91,14 @@ export function AutomationMCPModal({ open, onClose }: AutomationMCPModalProps) {
     }
   };
 
+  const activeSnippet = snippetTab === "toml" ? status?.snippetToml : status?.snippetJson;
+
   const handleCopySnippet = async () => {
-    if (!status?.snippetJson) return;
-    await copyToClipboard(status.snippetJson, "通用 MCP JSON 配置");
+    if (!activeSnippet) return;
+    await copyToClipboard(
+      activeSnippet,
+      snippetTab === "toml" ? "Codex TOML 配置" : "通用 MCP JSON 配置",
+    );
   };
 
   return (
@@ -224,22 +230,48 @@ export function AutomationMCPModal({ open, onClose }: AutomationMCPModalProps) {
         </div>
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-              通用 MCP JSON（适配 Trae / Cline / Cherry Studio 等其他客户端）
-            </span>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+                手动配置片段
+              </span>
+              <div className="inline-flex rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-secondary)] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSnippetTab("json")}
+                  className={`rounded px-2 py-0.5 cursor-pointer transition-colors ${
+                    snippetTab === "json"
+                      ? "bg-[var(--color-accent)] text-white"
+                      : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                  }`}
+                >
+                  JSON (通用)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSnippetTab("toml")}
+                  className={`rounded px-2 py-0.5 cursor-pointer transition-colors ${
+                    snippetTab === "toml"
+                      ? "bg-[var(--color-accent)] text-white"
+                      : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                  }`}
+                >
+                  TOML (Codex)
+                </button>
+              </div>
+            </div>
             <Button
               size="sm"
               variant="secondary"
               onClick={() => void handleCopySnippet()}
-              disabled={!status?.snippetJson}
+              disabled={!activeSnippet}
             >
               <Copy className="h-3.5 w-3.5" />
-              复制 JSON
+              {snippetTab === "toml" ? "复制 TOML" : "复制 JSON"}
             </Button>
           </div>
           <pre className="max-h-40 overflow-auto rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-muted)] p-3 font-mono text-xs text-[var(--color-text-secondary)]">
-            {status?.snippetJson || "加载中..."}
+            {activeSnippet || "加载中..."}
           </pre>
         </div>
       </div>

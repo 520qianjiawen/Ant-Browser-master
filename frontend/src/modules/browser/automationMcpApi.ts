@@ -16,6 +16,7 @@ export interface AutomationMCPStatus {
   apiAuthEnabled: boolean;
   apiAuthHeader: string;
   snippetJson: string;
+  snippetToml: string;
   clients: AutomationMCPClientStatus[];
 }
 

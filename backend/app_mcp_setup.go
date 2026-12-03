@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -36,6 +38,7 @@ type AutomationMCPStatus struct {
 	APIAuthEnabled    bool                        `json:"apiAuthEnabled"`
 	APIAuthHeader     string                      `json:"apiAuthHeader"`
 	SnippetJSON       string                      `json:"snippetJson"`
+	SnippetTOML       string                      `json:"snippetToml"`
 	Clients           []AutomationMCPClientStatus `json:"clients"`
 }
 
@@ -60,15 +63,24 @@ type AutomationMCPInstallResult struct {
 type mcpClientSpec struct {
 	ID          string
 	Name        string
+	Format      string
 	ConfigPath  func(goos, homeDir, appDataDir string) string
 	DetectPaths func(goos, homeDir, appDataDir string) []string
+}
+
+func codexConfigDir(homeDir string) string {
+	if custom := strings.TrimSpace(os.Getenv("CODEX_HOME")); custom != "" {
+		return custom
+	}
+	return filepath.Join(homeDir, ".codex")
 }
 
 func supportedMCPClientSpecs() []mcpClientSpec {
 	return []mcpClientSpec{
 		{
-			ID:   "antigravity",
-			Name: "Antigravity",
+			ID:     "antigravity",
+			Name:   "Antigravity",
+			Format: "json",
 			ConfigPath: func(_, homeDir, _ string) string {
 				return filepath.Join(homeDir, ".gemini", "config", "mcp_config.json")
 			},
@@ -77,8 +89,24 @@ func supportedMCPClientSpecs() []mcpClientSpec {
 			},
 		},
 		{
-			ID:   "claude_desktop",
-			Name: "Claude Desktop",
+			ID:     "codex",
+			Name:   "Codex",
+			Format: "toml",
+			ConfigPath: func(_, homeDir, _ string) string {
+				return filepath.Join(codexConfigDir(homeDir), "config.toml")
+			},
+			DetectPaths: func(goos, homeDir, _ string) []string {
+				paths := []string{codexConfigDir(homeDir)}
+				if goos == "darwin" {
+					paths = append(paths, "/Applications/Codex.app", "/Applications/ChatGPT.app")
+				}
+				return paths
+			},
+		},
+		{
+			ID:     "claude_desktop",
+			Name:   "Claude Desktop",
+			Format: "json",
 			ConfigPath: func(goos, homeDir, appDataDir string) string {
 				switch goos {
 				case "darwin":
@@ -112,8 +140,9 @@ func supportedMCPClientSpecs() []mcpClientSpec {
 			},
 		},
 		{
-			ID:   "cursor",
-			Name: "Cursor",
+			ID:     "cursor",
+			Name:   "Cursor",
+			Format: "json",
 			ConfigPath: func(goos, homeDir, _ string) string {
 				return filepath.Join(homeDir, ".cursor", "mcp.json")
 			},
@@ -126,8 +155,9 @@ func supportedMCPClientSpecs() []mcpClientSpec {
 			},
 		},
 		{
-			ID:   "claude_code",
-			Name: "Claude Code",
+			ID:     "claude_code",
+			Name:   "Claude Code",
+			Format: "json",
 			ConfigPath: func(_, homeDir, _ string) string {
 				return filepath.Join(homeDir, ".claude.json")
 			},
@@ -139,8 +169,9 @@ func supportedMCPClientSpecs() []mcpClientSpec {
 			},
 		},
 		{
-			ID:   "windsurf",
-			Name: "Windsurf",
+			ID:     "windsurf",
+			Name:   "Windsurf",
+			Format: "json",
 			ConfigPath: func(goos, homeDir, _ string) string {
 				return filepath.Join(homeDir, ".codeium", "windsurf", "mcp_config.json")
 			},
@@ -289,6 +320,7 @@ func (a *App) automationMCPStatusForEnv(goos, homeDir, appDataDir, exeDir string
 	snippetEnc.SetIndent("", "  ")
 	_ = snippetEnc.Encode(snippetPayload)
 	snippetStr := strings.TrimRight(snippetBuf.String(), "\n")
+	snippetTomlStr := strings.TrimRight(formatCodexTOMLBlock(targetBin, maskedEnv), "\n")
 
 	specs := supportedMCPClientSpecs()
 	clients := make([]AutomationMCPClientStatus, 0, len(specs))
@@ -304,7 +336,7 @@ func (a *App) automationMCPStatusForEnv(goos, homeDir, appDataDir, exeDir string
 			}
 		}
 
-		configured, currentCmd, matches := inspectClientMCPConfig(cfgPath, targetBin, bundledBin, baseURL)
+		configured, currentCmd, matches := inspectClientMCPConfigByFormat(spec.Format, cfgPath, targetBin, bundledBin, baseURL)
 		clients = append(clients, AutomationMCPClientStatus{
 			ID:             spec.ID,
 			Name:           spec.Name,
@@ -324,6 +356,7 @@ func (a *App) automationMCPStatusForEnv(goos, homeDir, appDataDir, exeDir string
 		APIAuthEnabled:    authEnabled,
 		APIAuthHeader:     authHeader,
 		SnippetJSON:       snippetStr,
+		SnippetTOML:       snippetTomlStr,
 		Clients:           clients,
 	}
 }
@@ -369,7 +402,13 @@ func (a *App) automationMCPInstallClientsForEnv(goos, homeDir, appDataDir, exeDi
 		}
 
 		cfgPath := spec.ConfigPath(goos, homeDir, appDataDir)
-		if writeErr := upsertMCPClientJSONConfig(cfgPath, targetBin, writeEnv); writeErr != nil {
+		var writeErr error
+		if spec.Format == "toml" {
+			writeErr = upsertMCPClientTOMLConfig(cfgPath, targetBin, writeEnv)
+		} else {
+			writeErr = upsertMCPClientJSONConfig(cfgPath, targetBin, writeEnv)
+		}
+		if writeErr != nil {
 			results = append(results, AutomationMCPInstallClientResult{
 				ID:         spec.ID,
 				Name:       spec.Name,
@@ -461,6 +500,32 @@ func (a *App) findMCPSourceRoot() string {
 	return ""
 }
 
+func inspectClientMCPConfigByFormat(format, cfgPath, targetBin, bundledBin, expectedURL string) (configured bool, currentCmd string, matches bool) {
+	if format == "toml" {
+		return inspectClientMCPTOMLConfig(cfgPath, targetBin, bundledBin, expectedURL)
+	}
+	return inspectClientMCPConfig(cfgPath, targetBin, bundledBin, expectedURL)
+}
+
+func mcpCommandAndURLMatch(cmd, entryURL, targetBin, bundledBin, expectedURL string) (configured bool, currentCmd string, matches bool) {
+	cmd = strings.TrimSpace(cmd)
+	if cmd == "" {
+		return false, "", false
+	}
+
+	entryURL = strings.TrimRight(strings.TrimSpace(entryURL), "/")
+	expected := strings.TrimRight(strings.TrimSpace(expectedURL), "/")
+
+	cmdMatches := pathsEqual(cmd, targetBin) || (bundledBin != "" && pathsEqual(cmd, bundledBin))
+	if !cmdMatches {
+		if info, err := os.Stat(cmd); err == nil && !info.IsDir() && strings.Contains(strings.ToLower(filepath.Base(cmd)), "ant-browser-mcp") {
+			cmdMatches = true
+		}
+	}
+	urlMatches := entryURL == "" || entryURL == expected
+	return true, cmd, cmdMatches && urlMatches
+}
+
 func inspectClientMCPConfig(cfgPath, targetBin, bundledBin, expectedURL string) (configured bool, currentCmd string, matches bool) {
 	data, err := os.ReadFile(cfgPath)
 	if err != nil || len(bytes.TrimSpace(data)) == 0 {
@@ -481,24 +546,168 @@ func inspectClientMCPConfig(cfgPath, targetBin, bundledBin, expectedURL string) 
 	}
 
 	cmd, _ := entry["command"].(string)
-	cmd = strings.TrimSpace(cmd)
-	if cmd == "" {
+	envMap, _ := entry["env"].(map[string]interface{})
+	entryURL, _ := envMap["ANT_BROWSER_URL"].(string)
+	return mcpCommandAndURLMatch(cmd, entryURL, targetBin, bundledBin, expectedURL)
+}
+
+func isAntBrowserTOMLHeader(trimmedLine string) (sectionKind string, ok bool) {
+	if !strings.HasPrefix(trimmedLine, "[") || !strings.HasSuffix(trimmedLine, "]") {
+		return "", false
+	}
+	header := strings.TrimSpace(trimmedLine[1 : len(trimmedLine)-1])
+	switch header {
+	case "mcp_servers.ant-browser", `mcp_servers."ant-browser"`, `mcp_servers.'ant-browser'`:
+		return "main", true
+	case "mcp_servers.ant-browser.env", `mcp_servers."ant-browser".env`, `mcp_servers.'ant-browser'.env`:
+		return "env", true
+	default:
+		if strings.HasPrefix(header, "mcp_servers.ant-browser.") ||
+			strings.HasPrefix(header, `mcp_servers."ant-browser".`) ||
+			strings.HasPrefix(header, `mcp_servers.'ant-browser'.`) {
+			return "sub", true
+		}
+		return "", false
+	}
+}
+
+func parseTOMLKeyValue(trimmedLine string) (string, string, bool) {
+	if trimmedLine == "" || strings.HasPrefix(trimmedLine, "#") {
+		return "", "", false
+	}
+	key, val, ok := strings.Cut(trimmedLine, "=")
+	if !ok {
+		return "", "", false
+	}
+	key = strings.TrimSpace(key)
+	val = strings.TrimSpace(val)
+	if len(val) >= 2 && val[0] == '"' {
+		if end := findTOMLBasicStringEnd(val); end > 0 {
+			if unquoted, err := strconv.Unquote(val[:end+1]); err == nil {
+				return key, unquoted, true
+			}
+		}
+	}
+	if len(val) >= 2 && val[0] == '\'' {
+		if end := strings.IndexByte(val[1:], '\''); end >= 0 {
+			return key, val[1 : end+1], true
+		}
+	}
+	return key, val, true
+}
+
+func findTOMLBasicStringEnd(s string) int {
+	escaped := false
+	for i := 1; i < len(s); i++ {
+		if escaped {
+			escaped = false
+			continue
+		}
+		if s[i] == '\\' {
+			escaped = true
+			continue
+		}
+		if s[i] == '"' {
+			return i
+		}
+	}
+	return -1
+}
+
+func inspectClientMCPTOMLConfig(cfgPath, targetBin, bundledBin, expectedURL string) (configured bool, currentCmd string, matches bool) {
+	data, err := os.ReadFile(cfgPath)
+	if err != nil || len(bytes.TrimSpace(data)) == 0 {
 		return false, "", false
 	}
 
-	envMap, _ := entry["env"].(map[string]interface{})
-	entryURL, _ := envMap["ANT_BROWSER_URL"].(string)
-	entryURL = strings.TrimRight(strings.TrimSpace(entryURL), "/")
-	expected := strings.TrimRight(strings.TrimSpace(expectedURL), "/")
-
-	cmdMatches := pathsEqual(cmd, targetBin) || (bundledBin != "" && pathsEqual(cmd, bundledBin))
-	if !cmdMatches {
-		if info, err := os.Stat(cmd); err == nil && !info.IsDir() && strings.Contains(strings.ToLower(filepath.Base(cmd)), "ant-browser-mcp") {
-			cmdMatches = true
+	section := ""
+	var cmd, entryURL string
+	for _, rawLine := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+		trimmed := strings.TrimSpace(rawLine)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			if kind, ok := isAntBrowserTOMLHeader(trimmed); ok {
+				section = kind
+			} else {
+				section = ""
+			}
+			continue
+		}
+		if section == "" {
+			continue
+		}
+		key, val, ok := parseTOMLKeyValue(trimmed)
+		if !ok {
+			continue
+		}
+		if section == "main" && key == "command" {
+			cmd = val
+		} else if section == "env" && key == "ANT_BROWSER_URL" {
+			entryURL = val
 		}
 	}
-	urlMatches := entryURL == "" || entryURL == expected
-	return true, cmd, cmdMatches && urlMatches
+	return mcpCommandAndURLMatch(cmd, entryURL, targetBin, bundledBin, expectedURL)
+}
+
+func formatCodexTOMLBlock(binaryPath string, envMap map[string]string) string {
+	var b strings.Builder
+	b.WriteString("[mcp_servers.ant-browser]\n")
+	b.WriteString("command = ")
+	b.WriteString(strconv.Quote(binaryPath))
+	b.WriteString("\nargs = []\n")
+	if len(envMap) > 0 {
+		b.WriteString("\n[mcp_servers.ant-browser.env]\n")
+		keys := make([]string, 0, len(envMap))
+		for k := range envMap {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			b.WriteString(k)
+			b.WriteString(" = ")
+			b.WriteString(strconv.Quote(envMap[k]))
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+func upsertMCPClientTOMLConfig(cfgPath, binaryPath string, envMap map[string]string) error {
+	existing := ""
+	data, err := os.ReadFile(cfgPath)
+	if err == nil {
+		existing = string(data)
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("读取配置失败 (%s): %w", cfgPath, err)
+	}
+
+	lines := strings.Split(strings.ReplaceAll(existing, "\r\n", "\n"), "\n")
+	kept := make([]string, 0, len(lines))
+	skipping := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			if _, ok := isAntBrowserTOMLHeader(trimmed); ok {
+				skipping = true
+				continue
+			}
+			skipping = false
+		}
+		if skipping {
+			continue
+		}
+		kept = append(kept, line)
+	}
+
+	body := strings.TrimRight(strings.Join(kept, "\n"), " \t\n")
+	block := formatCodexTOMLBlock(binaryPath, envMap)
+	var out string
+	if body == "" {
+		out = block
+	} else {
+		out = body + "\n\n" + block
+	}
+
+	return writeMCPConfigFileAtomic(cfgPath, []byte(out), envMap)
 }
 
 func upsertMCPClientJSONConfig(cfgPath, binaryPath string, envMap map[string]string) error {
@@ -548,13 +757,18 @@ func upsertMCPClientJSONConfig(cfgPath, binaryPath string, envMap map[string]str
 	if err := enc.Encode(root); err != nil {
 		return fmt.Errorf("序列化配置失败: %w", err)
 	}
-	encoded := encodedBuf.Bytes()
+	return writeMCPConfigFileAtomic(cfgPath, encodedBuf.Bytes(), envMap)
+}
 
+func writeMCPConfigFileAtomic(cfgPath string, encoded []byte, envMap map[string]string) error {
 	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
 		return fmt.Errorf("创建配置目录失败: %w", err)
 	}
 
 	perm := os.FileMode(0o644)
+	if info, err := os.Stat(cfgPath); err == nil {
+		perm = info.Mode().Perm()
+	}
 	if _, hasSecret := envMap["ANT_BROWSER_API_KEY"]; hasSecret {
 		perm = 0o600
 	}

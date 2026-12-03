@@ -326,6 +326,7 @@ export namespace backend {
 	    apiAuthEnabled: boolean;
 	    apiAuthHeader: string;
 	    snippetJson: string;
+	    snippetToml: string;
 	    clients: AutomationMCPClientStatus[];
 	
 	    static createFrom(source: any = {}) {
@@ -341,6 +342,7 @@ export namespace backend {
 	        this.apiAuthEnabled = source["apiAuthEnabled"];
 	        this.apiAuthHeader = source["apiAuthHeader"];
 	        this.snippetJson = source["snippetJson"];
+	        this.snippetToml = source["snippetToml"];
 	        this.clients = this.convertValues(source["clients"], AutomationMCPClientStatus);
 	    }
 	

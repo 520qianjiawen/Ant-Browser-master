@@ -126,3 +126,87 @@ func TestAutomationMCPInstallRejectsInvalidExistingJSON(t *testing.T) {
 		t.Fatalf("corrupt config file was unexpectedly overwritten: %q", string(content))
 	}
 }
+
+func TestAutomationMCPInstallCodexTOMLPreservesExistingSectionsAndReplacesCleanly(t *testing.T) {
+	homeDir := t.TempDir()
+	exeDir := t.TempDir()
+	t.Setenv("CODEX_HOME", "")
+
+	bundledBin := filepath.Join(exeDir, "bin", "ant-browser-mcp")
+	if err := os.MkdirAll(filepath.Dir(bundledBin), 0o755); err != nil {
+		t.Fatalf("mkdir bundled bin failed: %v", err)
+	}
+	if err := os.WriteFile(bundledBin, []byte("fake-mcp-binary"), 0o755); err != nil {
+		t.Fatalf("write bundled bin failed: %v", err)
+	}
+
+	codexCfg := filepath.Join(homeDir, ".codex", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(codexCfg), 0o755); err != nil {
+		t.Fatalf("mkdir codex dir failed: %v", err)
+	}
+	initialTOML := `# User comment
+model = "gpt-5"
+
+[mcp_servers.blender]
+command = "uv"
+args = ["run", "blender-mcp"]
+
+[mcp_servers.ant-browser]
+command = "/old/path/ant-browser-mcp"
+args = []
+
+[mcp_servers.ant-browser.env]
+ANT_BROWSER_URL = "http://127.0.0.1:9999"
+
+[tui]
+theme = "dark"
+`
+	if err := os.WriteFile(codexCfg, []byte(initialTOML), 0o600); err != nil {
+		t.Fatalf("write codex config.toml failed: %v", err)
+	}
+
+	cfg := config.DefaultConfig()
+	cfg.LaunchServer.Port = 19876
+	app := NewApp(t.TempDir())
+	app.config = cfg
+
+	before := app.automationMCPStatusForEnv("darwin", homeDir, "", exeDir)
+	if !strings.Contains(before.SnippetTOML, "[mcp_servers.ant-browser]") {
+		t.Fatalf("expected SnippetTOML in status, got: %q", before.SnippetTOML)
+	}
+
+	res, err := app.automationMCPInstallClientsForEnv("darwin", homeDir, "", exeDir, []string{"codex"})
+	if err != nil {
+		t.Fatalf("install codex failed: %v", err)
+	}
+	if !res.OK || len(res.Results) != 1 || !res.Results[0].OK {
+		t.Fatalf("unexpected codex install result: %#v", res)
+	}
+
+	updatedBytes, err := os.ReadFile(codexCfg)
+	if err != nil {
+		t.Fatalf("read updated codex config.toml failed: %v", err)
+	}
+	updated := string(updatedBytes)
+	if !strings.Contains(updated, "# User comment") || !strings.Contains(updated, `[mcp_servers.blender]`) || !strings.Contains(updated, `[tui]`) {
+		t.Fatalf("expected existing TOML comments and sections preserved, got:\n%s", updated)
+	}
+	if strings.Contains(updated, "/old/path/ant-browser-mcp") || strings.Contains(updated, "9999") {
+		t.Fatalf("expected old ant-browser section replaced, got:\n%s", updated)
+	}
+	if strings.Count(updated, "[mcp_servers.ant-browser]") != 1 {
+		t.Fatalf("expected exactly one [mcp_servers.ant-browser] section, got:\n%s", updated)
+	}
+
+	after := app.automationMCPStatusForEnv("darwin", homeDir, "", exeDir)
+	var codexStatus *AutomationMCPClientStatus
+	for i := range after.Clients {
+		if after.Clients[i].ID == "codex" {
+			codexStatus = &after.Clients[i]
+			break
+		}
+	}
+	if codexStatus == nil || !codexStatus.Detected || !codexStatus.Configured || !codexStatus.Matches {
+		t.Fatalf("expected codex status configured & matching, got: %#v", codexStatus)
+	}
+}
