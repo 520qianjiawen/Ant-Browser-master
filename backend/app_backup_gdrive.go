@@ -343,15 +343,7 @@ func (a *App) BackupGDriveList(input map[string]string) ([]map[string]interface{
 		return nil, fmt.Errorf("读取 Google Drive 备份列表失败：%w", err)
 	}
 
-	result := make([]map[string]interface{}, 0, len(items))
-	for _, item := range items {
-		result = append(result, map[string]interface{}{
-			"name":       item.Name,
-			"size":       item.Size,
-			"modifiedAt": item.ModifiedAt,
-		})
-	}
-	return result, nil
+	return a.backupBuildRemoteHistoryEntries(ctx, client, "gdrive", items, true), nil
 }
 
 func (a *App) BackupGDriveDownload(fileNameOrID string) (map[string]interface{}, error) {

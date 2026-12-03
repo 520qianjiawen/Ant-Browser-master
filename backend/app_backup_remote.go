@@ -51,16 +51,7 @@ func (a *App) BackupOpenListList(input map[string]string) ([]map[string]interfac
 	if err != nil {
 		return nil, fmt.Errorf(`list OpenList backups failed: %w`, err)
 	}
-	result := make([]map[string]interface{}, 0, len(items))
-	for _, item := range items {
-		entry := map[string]interface{}{
-			`name`:       item.Name,
-			`size`:       item.Size,
-			`modifiedAt`: item.ModifiedAt,
-		}
-		result = append(result, entry)
-	}
-	return result, nil
+	return a.backupBuildRemoteHistoryEntries(ctx, client, `openlist`, items, false), nil
 }
 
 func (a *App) BackupOpenListUpload(input map[string]string) (map[string]interface{}, error) {

@@ -1,4 +1,4 @@
-import { Download, History, PlusSquare, RefreshCw, Upload } from "lucide-react";
+import { Download, History, Plug, PlusSquare, RefreshCw, Upload } from "lucide-react";
 import { Button } from "../../../shared/components";
 
 interface AutomationPageHeaderProps {
@@ -10,6 +10,7 @@ interface AutomationPageHeaderProps {
   onExportSelected: () => void;
   onImport: () => void;
   onOpenHistory: () => void;
+  onOpenMCPSetup: () => void;
 }
 
 export function AutomationPageHeader({
@@ -21,6 +22,7 @@ export function AutomationPageHeader({
   onExportSelected,
   onImport,
   onOpenHistory,
+  onOpenMCPSetup,
 }: AutomationPageHeaderProps) {
   return (
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -28,6 +30,14 @@ export function AutomationPageHeader({
           脚本管理
         </h1>
         <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onOpenMCPSetup}
+          >
+            <Plug className="h-4 w-4" />
+            AI 一键配置 MCP
+          </Button>
           <Button
             size="sm"
             variant="secondary"

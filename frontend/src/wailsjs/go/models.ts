@@ -274,6 +274,133 @@ export namespace automation {
 
 export namespace backend {
 	
+	export class AutomationMCPClientStatus {
+	    id: string;
+	    name: string;
+	    configPath: string;
+	    detected: boolean;
+	    configured: boolean;
+	    currentCommand?: string;
+	    matches: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutomationMCPClientStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.configPath = source["configPath"];
+	        this.detected = source["detected"];
+	        this.configured = source["configured"];
+	        this.currentCommand = source["currentCommand"];
+	        this.matches = source["matches"];
+	    }
+	}
+	export class AutomationMCPInstallClientResult {
+	    id: string;
+	    name: string;
+	    configPath: string;
+	    ok: boolean;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutomationMCPInstallClientResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.configPath = source["configPath"];
+	        this.ok = source["ok"];
+	        this.message = source["message"];
+	    }
+	}
+	export class AutomationMCPStatus {
+	    binaryReady: boolean;
+	    binaryPath: string;
+	    bundledBinaryPath?: string;
+	    launchBaseUrl: string;
+	    apiAuthEnabled: boolean;
+	    apiAuthHeader: string;
+	    snippetJson: string;
+	    clients: AutomationMCPClientStatus[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AutomationMCPStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.binaryReady = source["binaryReady"];
+	        this.binaryPath = source["binaryPath"];
+	        this.bundledBinaryPath = source["bundledBinaryPath"];
+	        this.launchBaseUrl = source["launchBaseUrl"];
+	        this.apiAuthEnabled = source["apiAuthEnabled"];
+	        this.apiAuthHeader = source["apiAuthHeader"];
+	        this.snippetJson = source["snippetJson"];
+	        this.clients = this.convertValues(source["clients"], AutomationMCPClientStatus);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AutomationMCPInstallResult {
+	    ok: boolean;
+	    binaryPath: string;
+	    message: string;
+	    results: AutomationMCPInstallClientResult[];
+	    status: AutomationMCPStatus;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutomationMCPInstallResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.binaryPath = source["binaryPath"];
+	        this.message = source["message"];
+	        this.results = this.convertValues(source["results"], AutomationMCPInstallClientResult);
+	        this.status = this.convertValues(source["status"], AutomationMCPStatus);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class AutomationScriptImportIssue {
 	    path: string;
 	    message: string;

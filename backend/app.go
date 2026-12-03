@@ -57,6 +57,8 @@ type App struct {
 	profileWindowMarkersMu sync.Mutex
 	profileWindowMarkers   map[string]*profileWindowMarker
 	browserProcessMonitors map[string]*browserProcessMonitor
+	remoteMetadataMu       sync.Mutex
+	remoteMetadataCache    map[string]remoteBackupMetadataCacheEntry
 	stopServicesOnce       sync.Once
 	finalizeOnce           sync.Once
 }

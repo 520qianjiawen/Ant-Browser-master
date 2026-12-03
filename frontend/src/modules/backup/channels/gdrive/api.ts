@@ -150,7 +150,7 @@ export async function listGDriveBackups(): Promise<GDriveBackupFile[]> {
     name: typeof item?.name === 'string' ? item.name : '',
     size: Number(item?.size) || 0,
     modifiedAt: typeof item?.modifiedAt === 'string' ? item.modifiedAt : '',
-    ...normalizeBackupPackageInfo(typeof item?.name === 'string' ? item.name : ''),
+    ...normalizeBackupPackageInfo(item),
   }))
 }
 

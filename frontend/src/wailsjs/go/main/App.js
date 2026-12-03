@@ -22,6 +22,14 @@ export function AutomationDemoLaunchProfile(arg1) {
   return window['go']['main']['App']['AutomationDemoLaunchProfile'](arg1);
 }
 
+export function AutomationMCPGetStatus() {
+  return window['go']['main']['App']['AutomationMCPGetStatus']();
+}
+
+export function AutomationMCPInstallClients(arg1) {
+  return window['go']['main']['App']['AutomationMCPInstallClients'](arg1);
+}
+
 export function AutomationProbeSystemNode(arg1) {
   return window['go']['main']['App']['AutomationProbeSystemNode'](arg1);
 }

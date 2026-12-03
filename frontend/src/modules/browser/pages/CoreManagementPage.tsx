@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { Check, Cpu, FolderOpen, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { Badge, Button, Card, ConfirmModal, Table, toast } from '../../../shared/components'
 import type { TableColumn } from '../../../shared/components/Table'
@@ -71,6 +71,8 @@ export function CoreManagementPage() {
   const [importProgress, setImportProgress] = useState<CoreDownloadProgress | null>(null)
   const [proxies, setProxies] = useState<BrowserProxy[]>([])
   const [sunKernelStarting, setSunKernelStarting] = useState(false)
+  const [chromiumKernelStarting, setChromiumKernelStarting] = useState(false)
+  const pendingDefaultCoreNameRef = useRef<string | null>(null)
 
   useEffect(() => {
     loadData()
@@ -79,13 +81,28 @@ export function CoreManagementPage() {
     const onDownloadProgress = (data: { phase: string; progress: number; message: string }) => {
       setDownloadProgress(data)
       if (data.phase === 'done') {
+        const defaultCoreName = pendingDefaultCoreNameRef.current
+        pendingDefaultCoreNameRef.current = null
         toast.success(data.message)
-        setTimeout(() => {
+        setTimeout(async () => {
           setDownloadModalOpen(false)
           setDownloadProgress(null)
-          loadData() // 更新内核列表
-        }, 1500)
+          if (defaultCoreName) {
+            try {
+              const latestCores = await fetchBrowserCores()
+              const matched = latestCores.find(c => c.coreName.toLowerCase() === defaultCoreName.toLowerCase())
+              if (matched && !matched.isDefault) {
+                await setDefaultBrowserCore(matched.coreId)
+                toast.success(`已自动将「${matched.coreName}」设为默认内核`)
+              }
+            } catch {
+              // 忽略自动设默认失败，保留列表刷新
+            }
+          }
+          await loadData() // 更新内核列表
+        }, 800)
       } else if (data.phase === 'error') {
+        pendingDefaultCoreNameRef.current = null
         toast.error(data.message)
         setDownloadProgress(null) // 清理进度使其可以重新开始
       }
@@ -404,6 +421,7 @@ export function CoreManagementPage() {
   }
 
   const handleOpenDownload = () => {
+    pendingDefaultCoreNameRef.current = null
     setDownloadForm({ name: '', url: '', proxyMode: 'system', proxyId: '', mode: 'download' })
     setDownloadProgress(null)
     setDownloadRecommendation(null)
@@ -413,6 +431,7 @@ export function CoreManagementPage() {
   }
 
   const handleRedownload = (record: CoreDisplayInfo) => {
+    pendingDefaultCoreNameRef.current = null
     setDownloadForm({ coreId: record.coreId, name: record.coreName, url: '', proxyMode: 'system', proxyId: '', mode: 'redownload' })
     setDownloadProgress(null)
     setDownloadRecommendation(null)
@@ -421,9 +440,58 @@ export function CoreManagementPage() {
     void loadCoreDownloadRecommendation()
   }
 
+  // 指纹定制版 Chromium 一键下载：优先匹配 R2 极速源，下载解压后自动设为默认内核
+  const handleChromiumOneClick = async () => {
+    if (chromiumKernelStarting || sunKernelStarting || downloadProgress) return
+    setChromiumKernelStarting(true)
+    setDownloadProgress({ phase: 'starting', progress: 0, message: '正在匹配指纹版 Chromium 下载源...' })
+    try {
+      let runtimeEnv: { platform?: string; arch?: string } | null = null
+      try {
+        runtimeEnv = await Environment()
+      } catch {
+        runtimeEnv = null
+      }
+      const recommendation = await fetchCoreDownloadRecommendation(runtimeEnv)
+      if (!recommendation) {
+        setDownloadProgress(null)
+        toast.error('未获取到当前环境可用的 Chromium 下载地址')
+        return
+      }
+
+      const rawName = (recommendation.namePlaceholder || '').replace(/^例如:\s*/, '').trim()
+      const coreName = rawName || (recommendation.releaseTag ? `chrome-${recommendation.releaseTag.split('.')[0]}` : 'chrome-latest')
+      const existing = displayList.find(c => c.coreName.toLowerCase() === coreName.toLowerCase())
+      const sourceLabel = recommendation.downloadUrl.includes('software.asg.li') ? 'Cloudflare R2 极速CDN' : 'GitHub Releases'
+      const confirmText = existing
+        ? `检测到已存在内核「${existing.coreName}」\n\n目标版本: ${recommendation.releaseTag || '最新'}\n下载源: ${sourceLabel}\n\n是否重新下载覆盖并设为默认内核？`
+        : `将从 ${sourceLabel} 一键下载指纹定制版 Chromium\n\n内核名称: ${coreName}\n版本: ${recommendation.releaseTag || '最新'}\n适配环境: ${recommendation.target.label}\n\n下载解压后将自动配置并设为默认内核，继续吗？`
+
+      if (!window.confirm(confirmText)) {
+        setDownloadProgress(null)
+        return
+      }
+
+      pendingDefaultCoreNameRef.current = coreName
+      setDownloadProgress({ phase: 'downloading', progress: 0, message: `开始下载 Chromium ${recommendation.releaseTag || ''}...` })
+      if (existing) {
+        await redownloadBrowserCore(existing.coreId, recommendation.downloadUrl, '__system__')
+      } else {
+        await BrowserCoreDownload(coreName, recommendation.downloadUrl, '__system__')
+      }
+    } catch (err: any) {
+      pendingDefaultCoreNameRef.current = null
+      setDownloadProgress(null)
+      toast.error(err?.message || 'Chromium 一键下载失败')
+    } finally {
+      setChromiumKernelStarting(false)
+    }
+  }
+
   // SunBrowser 一键下载：先查最新版本信息，确认后走标准下载管线
   const handleSunBrowserOneClick = async () => {
-    if (sunKernelStarting) return
+    if (sunKernelStarting || chromiumKernelStarting || downloadProgress) return
+    pendingDefaultCoreNameRef.current = null
     setSunKernelStarting(true)
     setDownloadProgress({ phase: 'starting', progress: 0, message: '正在查询 SunBrowser 最新内核...' })
     try {
@@ -602,6 +670,8 @@ export function CoreManagementPage() {
   }
 
 
+  const isDownloading = Boolean(downloadProgress && downloadProgress.phase !== 'error')
+
   return (
     <div className="space-y-5 animate-fade-in">
       <div className="flex items-center justify-between">
@@ -610,10 +680,25 @@ export function CoreManagementPage() {
           <p className="text-sm text-[var(--color-text-muted)] mt-1">管理 Chrome 内核版本和全局设置</p>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={handleSunBrowserOneClick} loading={sunKernelStarting}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleChromiumOneClick}
+            loading={chromiumKernelStarting}
+            disabled={isDownloading}
+          >
+            一键下载 Chromium
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={handleSunBrowserOneClick}
+            loading={sunKernelStarting}
+            disabled={isDownloading}
+          >
             一键下载 SunBrowser
           </Button>
-          <Button size="sm" variant="secondary" onClick={handleOpenDownload}>下载内核</Button>
+          <Button size="sm" variant="secondary" onClick={handleOpenDownload} disabled={isDownloading}>下载内核</Button>
           <Button size="sm" variant="secondary" onClick={handleImportLocal} loading={importing}>导入本地</Button>
           <Button size="sm" variant="secondary" onClick={handleScan} loading={scanning}>扫描内核</Button>
           <Button size="sm" onClick={handleAdd}>新增内核</Button>

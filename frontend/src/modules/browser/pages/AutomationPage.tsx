@@ -4,6 +4,7 @@ import { toast } from "../../../shared/components";
 import { AutomationScriptHistoryModal } from "../components/AutomationScriptHistoryModal";
 import { AutomationScriptPublicApiModal } from "../components/AutomationScriptPublicApiModal";
 import { AutomationScriptRunModal } from "../components/AutomationScriptRunModal";
+import { AutomationMCPModal } from "../components/AutomationMCPModal";
 
 import {
   exportAutomationScriptsBatchZip,
@@ -40,6 +41,7 @@ export function AutomationPage() {
   const { launchBaseUrl, apiAuth } = useLaunchContext();
   const { scripts, setScripts, profiles, loading, refreshing, handleRefresh } = useAutomationPageData();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [mcpModalOpen, setMcpModalOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [runModalOpen, setRunModalOpen] = useState(false);
@@ -376,6 +378,7 @@ export function AutomationPage() {
         onExportSelected={() => void handleExportSelectedScripts()}
         onImport={() => setImportOpen(true)}
         onOpenHistory={() => setHistoryOpen(true)}
+        onOpenMCPSetup={() => setMcpModalOpen(true)}
       />
 
       <AutomationCardsSection
@@ -452,6 +455,10 @@ export function AutomationPage() {
       <AutomationScriptHistoryModal
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
+      />
+      <AutomationMCPModal
+        open={mcpModalOpen}
+        onClose={() => setMcpModalOpen(false)}
       />
     </div>
   );

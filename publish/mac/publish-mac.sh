@@ -253,6 +253,21 @@ cp "$SINGBOX_SRC" "$APP_MACOS_DIR/bin/sing-box"
 cp "$CONFIG_INIT_SRC" "$APP_MACOS_DIR/config.yaml"
 chmod +x "$APP_MACOS_DIR/bin/xray" "$APP_MACOS_DIR/bin/sing-box"
 
+if command -v go >/dev/null 2>&1; then
+  MCP_STAGE_DIR="$STAGING_ROOT/mcp_${TARGET}"
+  rm -rf "$MCP_STAGE_DIR"
+  mkdir -p "$MCP_STAGE_DIR"
+  if [[ "$ARCH" == "universal" ]]; then
+    (cd "$ROOT_DIR" && GOOS=darwin GOARCH=arm64 go build -o "$MCP_STAGE_DIR/ant-browser-mcp-arm64" ./backend/cmd/ant-browser-mcp)
+    (cd "$ROOT_DIR" && GOOS=darwin GOARCH=amd64 go build -o "$MCP_STAGE_DIR/ant-browser-mcp-amd64" ./backend/cmd/ant-browser-mcp)
+    lipo -create "$MCP_STAGE_DIR/ant-browser-mcp-arm64" "$MCP_STAGE_DIR/ant-browser-mcp-amd64" -output "$APP_MACOS_DIR/bin/ant-browser-mcp"
+  else
+    (cd "$ROOT_DIR" && GOOS=darwin GOARCH="$ARCH" go build -o "$APP_MACOS_DIR/bin/ant-browser-mcp" ./backend/cmd/ant-browser-mcp)
+  fi
+  chmod +x "$APP_MACOS_DIR/bin/ant-browser-mcp"
+  rm -rf "$MCP_STAGE_DIR"
+fi
+
 if [[ -f "$CHROME_README_SRC" ]]; then
   mkdir -p "$APP_MACOS_DIR/chrome"
   cp "$CHROME_README_SRC" "$APP_MACOS_DIR/chrome/README.md"
