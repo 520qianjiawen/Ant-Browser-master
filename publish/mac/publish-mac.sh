@@ -13,15 +13,15 @@ KEEP_STAGING=0
 usage() {
   cat <<'EOF'
 Usage:
-  publish/mac/publish-mac.sh --arch <arm64|amd64|universal> [options]
+  publish/mac/publish-mac.sh --arch <arm64|amd64|universal|all> [options]
 
 Options:
-  --arch <arm64|amd64|universal> Target architecture (required)
-  --version <ver>                Package version (default: read from wails.json)
-  --skip-build                   Skip frontend and Wails build steps
-  --skip-runtime-verify          Skip runtime hash verification
-  --keep-staging                 Keep assembled .app bundle in publish/staging/mac
-  -h, --help                     Show help
+  --arch <arm64|amd64|universal|all> Target architecture (required; 'all' builds arm64 + amd64)
+  --version <ver>                    Package version (default: read from wails.json)
+  --skip-build                       Skip frontend and Wails build steps
+  --skip-runtime-verify              Skip runtime hash verification
+  --keep-staging                     Keep assembled .app bundle in publish/staging/mac
+  -h, --help                         Show help
 EOF
 }
 
@@ -65,8 +65,27 @@ if [[ -z "$ARCH" ]]; then
   exit 1
 fi
 
+if [[ "$ARCH" == "all" ]]; then
+  EXTRA_ARGS=()
+  if [[ -n "$VERSION" ]]; then
+    EXTRA_ARGS+=(--version "$VERSION")
+  fi
+  if [[ "$SKIP_BUILD" -eq 1 ]]; then
+    EXTRA_ARGS+=(--skip-build)
+  fi
+  if [[ "$SKIP_RUNTIME_VERIFY" -eq 1 ]]; then
+    EXTRA_ARGS+=(--skip-runtime-verify)
+  fi
+  if [[ "$KEEP_STAGING" -eq 1 ]]; then
+    EXTRA_ARGS+=(--keep-staging)
+  fi
+  bash "${BASH_SOURCE[0]}" --arch arm64 ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+  bash "${BASH_SOURCE[0]}" --arch amd64 ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+  exit 0
+fi
+
 if [[ "$ARCH" != "amd64" && "$ARCH" != "arm64" && "$ARCH" != "universal" ]]; then
-  echo "[ERROR] unsupported arch: $ARCH (expected arm64, amd64, or universal)" >&2
+  echo "[ERROR] unsupported arch: $ARCH (expected arm64, amd64, universal, or all)" >&2
   exit 1
 fi
 

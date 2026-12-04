@@ -463,9 +463,10 @@ export function CoreManagementPage() {
       const coreName = rawName || (recommendation.releaseTag ? `chrome-${recommendation.releaseTag.split('.')[0]}` : 'chrome-latest')
       const existing = displayList.find(c => c.coreName.toLowerCase() === coreName.toLowerCase())
       const sourceLabel = recommendation.downloadUrl.includes('software.asg.li') ? 'Cloudflare R2 极速CDN' : 'GitHub Releases'
+      const noteLine = recommendation.note ? `\n\n注意：${recommendation.note}` : ''
       const confirmText = existing
-        ? `检测到已存在内核「${existing.coreName}」\n\n目标版本: ${recommendation.releaseTag || '最新'}\n下载源: ${sourceLabel}\n\n是否重新下载覆盖并设为默认内核？`
-        : `将从 ${sourceLabel} 一键下载指纹定制版 Chromium\n\n内核名称: ${coreName}\n版本: ${recommendation.releaseTag || '最新'}\n适配环境: ${recommendation.target.label}\n\n下载解压后将自动配置并设为默认内核，继续吗？`
+        ? `检测到已存在内核「${existing.coreName}」\n\n目标版本: ${recommendation.releaseTag || '最新'}\n下载源: ${sourceLabel}${noteLine}\n\n是否重新下载覆盖并设为默认内核？`
+        : `将从 ${sourceLabel} 一键下载 Chromium\n\n内核名称: ${coreName}\n版本: ${recommendation.releaseTag || '最新'}\n适配环境: ${recommendation.target.label}${noteLine}\n\n下载解压后将自动配置并设为默认内核，继续吗？`
 
       if (!window.confirm(confirmText)) {
         setDownloadProgress(null)

@@ -121,6 +121,11 @@ export function CoreDownloadModal({
               </button>
             )}
           </div>
+          {recommendation?.note && (
+            <div className="mt-2 rounded-lg border border-[var(--color-warning)]/40 bg-[var(--color-warning)]/10 p-2.5 text-xs leading-5 text-[var(--color-warning)]">
+              {recommendation.note}
+            </div>
+          )}
         </FormItem>
 
         <FormItem label="下载代理设置">

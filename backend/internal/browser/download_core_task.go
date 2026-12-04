@@ -211,12 +211,13 @@ func (m *Manager) downloadAndExtractCore(ctx context.Context, coreInput CoreInpu
 		sendEvent("error", 0, "解压失败: "+err.Error())
 		return
 	}
+	clearCoreQuarantineAttribute(tempExtractDir)
 	if err := ctx.Err(); err != nil {
 		return
 	}
 
-	if !m.ValidateCorePath(tempExtractDir).Valid {
-		sendEvent("error", 0, fmt.Sprintf("解压后未找到当前平台可用的浏览器可执行文件（当前平台 %s，候选：%s），请检查压缩包内容！", CoreExecutablePlatform(), strings.Join(CoreExecutableCandidates(), ", ")))
+	if check := m.ValidateCorePath(tempExtractDir); !check.Valid {
+		sendEvent("error", 0, fmt.Sprintf("内核校验失败：%s", check.Message))
 		return
 	}
 

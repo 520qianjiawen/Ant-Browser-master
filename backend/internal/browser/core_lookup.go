@@ -73,6 +73,9 @@ func (m *Manager) ResolveCoreExecutable(core Core) (string, error) {
 	if err := fsutil.EnsureExecutable(exePath); err != nil {
 		return "", fmt.Errorf("浏览器内核文件不可执行：%s。原因：%w。请检查文件权限或重新解压内核", exePath, err)
 	}
+	if err := validateCoreBinaryArchitecture(exePath); err != nil {
+		return "", err
+	}
 
 	return exePath, nil
 }
@@ -96,6 +99,9 @@ func (m *Manager) ValidateCorePath(corePath string) CoreValidateResult {
 	_ = fsutil.EnsureExecutable(exePath)
 	if err := fsutil.ValidateExecutable(exePath); err != nil {
 		return CoreValidateResult{Valid: false, Message: fmt.Sprintf("浏览器可执行文件不可用：%v", err)}
+	}
+	if err := validateCoreBinaryArchitecture(exePath); err != nil {
+		return CoreValidateResult{Valid: false, Message: err.Error()}
 	}
 
 	return CoreValidateResult{Valid: true, Message: fmt.Sprintf("路径有效: %s", exePath)}

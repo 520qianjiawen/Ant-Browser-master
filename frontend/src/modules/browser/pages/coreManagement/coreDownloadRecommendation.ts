@@ -23,6 +23,8 @@ export interface CoreDownloadRecommendation {
   downloadUrl: string
   releasesUrl: string
   namePlaceholder: string
+  supportsFingerprintPatches?: boolean
+  note?: string
 }
 
 interface GitHubReleaseAsset {
@@ -77,8 +79,11 @@ function formatTargetLabel(platform: CoreDownloadPlatform, arch: CoreDownloadArc
   return `${platformLabel} / ${archLabel}`
 }
 
-function hasSupportedArchiveSuffix(name: string): boolean {
+function hasSupportedArchiveSuffix(name: string, platform: CoreDownloadPlatform): boolean {
   const lowerName = name.toLowerCase()
+  if (platform === 'darwin' && lowerName.endsWith('.dmg')) {
+    return true
+  }
   return archiveSuffixes.some(suffix => lowerName.endsWith(suffix))
 }
 
@@ -94,7 +99,7 @@ function matchesArch(name: string, arch: CoreDownloadArch): boolean {
 
 function scoreAsset(asset: GitHubReleaseAsset, target: CoreDownloadTarget): number {
   const name = (asset.name || '').toLowerCase()
-  if (!name || !asset.browser_download_url || !hasSupportedArchiveSuffix(name)) return -1
+  if (!name || !asset.browser_download_url || !hasSupportedArchiveSuffix(name, target.platform)) return -1
   if (!target.platform || !target.arch) return -1
 
   let score = 0
@@ -108,6 +113,7 @@ function scoreAsset(asset: GitHubReleaseAsset, target: CoreDownloadTarget): numb
     if (name.endsWith('.tar.xz')) score += 20
   } else if (target.platform === 'darwin') {
     if (!hasAny(name, ['macos', 'darwin'])) return -1
+    if (target.arch === 'amd64' && !matchesArch(name, 'amd64')) return -1
     if (hasAny(name, ['amd64', 'x64', 'x86_64', 'arm64', 'aarch64']) && !matchesArch(name, target.arch)) return -1
     score += 100
   }
@@ -122,18 +128,30 @@ function pickReleaseAsset(assets: GitHubReleaseAsset[], target: CoreDownloadTarg
     .sort((left, right) => right.score - left.score || (left.asset.name || '').localeCompare(right.asset.name || ''))[0]?.asset || null
 }
 
-export const R2_KERNELS: Partial<Record<string, { url: string; assetName: string; version: string; defaultName: string }>> = {
+export const R2_KERNELS: Partial<Record<string, {
+  url: string
+  assetName: string
+  version: string
+  defaultName: string
+  releasesUrl?: string
+  supportsFingerprintPatches: boolean
+  note?: string
+}>> = {
   'darwin-arm64': {
     url: 'https://software.asg.li/kernels/chromium-152-mac-arm64.tar.gz',
     assetName: 'chromium-152-mac-arm64.tar.gz (Cloudflare R2 极速CDN)',
     version: '152.0.7977.82',
     defaultName: 'chrome-152',
+    supportsFingerprintPatches: true,
   },
   'darwin-amd64': {
-    url: 'https://software.asg.li/kernels/chromium-152-mac-arm64.tar.gz',
-    assetName: 'chromium-152-mac-arm64.tar.gz (Cloudflare R2 极速CDN)',
+    url: 'https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/152.0.7977.82-1.1/ungoogled-chromium_152.0.7977.82-1.1_x86_64-macos.dmg',
+    assetName: 'ungoogled-chromium_152.0.7977.82-1.1_x86_64-macos.dmg (Intel x86_64 兼容版)',
     version: '152.0.7977.82',
-    defaultName: 'chrome-152',
+    defaultName: 'chrome-152-intel',
+    releasesUrl: 'https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/tag/152.0.7977.82-1.1',
+    supportsFingerprintPatches: false,
+    note: 'fingerprint-chromium 上游未提供 Intel Mac (x86_64) 编译包；当前匹配 Intel x86_64 ungoogled-chromium 152（不含 --fingerprint 指纹补丁）。如在 Intel Mac 需要完整指纹隔离，请使用「一键下载 SunBrowser」（原生 Universal 双架构）。',
   },
 }
 
@@ -143,17 +161,19 @@ export async function fetchCoreDownloadRecommendation(
 ): Promise<CoreDownloadRecommendation | null> {
   const target = resolveCoreDownloadTarget(env)
 
-  // 优先匹配 Cloudflare R2 极速 CDN 直链内核（免翻墙、满速、支持断点续传）
+  // 严格按当前平台与架构匹配预置内核，避免 Intel Mac 误下 arm64 包
   const targetKey = `${target.platform}-${target.arch}`
-  const r2Kernel = R2_KERNELS[targetKey] || (target.platform === 'darwin' ? R2_KERNELS['darwin-arm64'] : null)
-  if (r2Kernel) {
+  const presetKernel = R2_KERNELS[targetKey]
+  if (presetKernel) {
     return {
       target,
-      releaseTag: r2Kernel.version,
-      assetName: r2Kernel.assetName,
-      downloadUrl: r2Kernel.url,
-      releasesUrl: FINGERPRINT_CHROMIUM_RELEASES_URL,
-      namePlaceholder: r2Kernel.defaultName,
+      releaseTag: presetKernel.version,
+      assetName: presetKernel.assetName,
+      downloadUrl: presetKernel.url,
+      releasesUrl: presetKernel.releasesUrl || FINGERPRINT_CHROMIUM_RELEASES_URL,
+      namePlaceholder: presetKernel.defaultName,
+      supportsFingerprintPatches: presetKernel.supportsFingerprintPatches,
+      note: presetKernel.note,
     }
   }
 
@@ -178,5 +198,6 @@ export async function fetchCoreDownloadRecommendation(
     downloadUrl: asset.browser_download_url,
     releasesUrl: release.html_url || FINGERPRINT_CHROMIUM_RELEASES_URL,
     namePlaceholder: majorVersion ? `例如: chrome-${majorVersion}` : '例如: chrome-latest',
+    supportsFingerprintPatches: true,
   }
 }
