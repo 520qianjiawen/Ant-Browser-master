@@ -145,13 +145,13 @@ export const R2_KERNELS: Partial<Record<string, {
     supportsFingerprintPatches: true,
   },
   'darwin-amd64': {
-    url: 'https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/download/152.0.7977.82-1.1/ungoogled-chromium_152.0.7977.82-1.1_x86_64-macos.dmg',
-    assetName: 'ungoogled-chromium_152.0.7977.82-1.1_x86_64-macos.dmg (Intel x86_64 兼容版)',
+    url: 'https://software.asg.li/kernels/chromium-152-mac-x86_64.dmg',
+    assetName: 'chromium-152-mac-x86_64.dmg (Cloudflare R2 极速CDN · Intel 兼容版)',
     version: '152.0.7977.82',
     defaultName: 'chrome-152-intel',
     releasesUrl: 'https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/tag/152.0.7977.82-1.1',
     supportsFingerprintPatches: false,
-    note: 'fingerprint-chromium 上游未提供 Intel Mac (x86_64) 编译包；当前匹配 Intel x86_64 ungoogled-chromium 152（不含 --fingerprint 指纹补丁）。如在 Intel Mac 需要完整指纹隔离，请使用「一键下载 SunBrowser」（原生 Universal 双架构）。',
+    note: 'fingerprint-chromium 上游未提供 Intel Mac (x86_64) 编译包；当前从你的 R2 极速 CDN 下载 Intel x86_64 ungoogled-chromium 152（不含 --fingerprint 指纹补丁）。如在 Intel Mac 需要完整指纹隔离，请使用「一键下载 SunBrowser」（原生 Universal 双架构）。',
   },
 }
 
