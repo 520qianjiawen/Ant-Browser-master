@@ -102,8 +102,12 @@ func (m *Manager) downloadAndExtractCore(ctx context.Context, coreInput CoreInpu
 	}
 
 	if _, err := os.Stat(targetDir); err == nil && !replaceExisting {
-		sendEvent("error", 0, "同名内核目录已存在，请改名下载；如需覆盖，请在内核列表使用重新下载")
-		return
+		if _, registered := m.GetCoreByName(coreName); !registered && !m.ValidateCorePath(targetDir).Valid {
+			replaceExisting = true
+		} else {
+			sendEvent("error", 0, "同名内核目录已存在，请改名下载；如需覆盖，请在内核列表使用重新下载")
+			return
+		}
 	} else if err != nil && !os.IsNotExist(err) {
 		sendEvent("error", 0, "检查内核目录失败: "+err.Error())
 		return
@@ -121,20 +125,16 @@ func (m *Manager) downloadAndExtractCore(ctx context.Context, coreInput CoreInpu
 	} else {
 		transport := &http.Transport{}
 		if proxyConfig == "__system__" {
-			// http.ProxyFromEnvironment 只读环境变量，而 Clash 的全局代理写在 Windows 注册表里
-			// 必须直接读取注册表才能拿到正确的代理地址
 			if sysProxy, rErr := readSystemProxy(); rErr == nil && sysProxy != "" {
 				if proxyURL, pErr := url.Parse(sysProxy); pErr == nil {
 					transport.Proxy = http.ProxyURL(proxyURL)
-					sendEvent("downloading", 0, "已从系统注册表读取代理: "+sysProxy)
+					sendEvent("downloading", 0, "已读取系统代理: "+sysProxy)
 				} else {
-					// 解析失败则回退到环境变量
 					transport.Proxy = http.ProxyFromEnvironment
 				}
 			} else {
-				// 没有系统代理配置或读取失败，尝试环境变量兜底
 				transport.Proxy = http.ProxyFromEnvironment
-				sendEvent("downloading", 0, "系统注册表无代理配置，使用环境变量兜底")
+				sendEvent("downloading", 0, "未检测到系统代理，将使用直连或环境变量下载")
 			}
 		} else if proxyConfig != "" && proxyConfig != "direct://" && proxyConfig != "__direct__" {
 			if proxyURL, pErr := url.Parse(proxyConfig); pErr == nil {
@@ -249,6 +249,16 @@ func (m *Manager) downloadAndExtractCore(ctx context.Context, coreInput CoreInpu
 		sendEvent("done", 100, "内核下载与配置成功！")
 		log.Info("内核下载配置入库成功", logger.F("core_name", coreName))
 	}
+}
+
+// ResolveSystemProxyURL 返回当前操作系统配置的代理地址（Windows 注册表 / macOS scutil）。
+func ResolveSystemProxyURL() (string, error) {
+	return readSystemProxy()
+}
+
+// ClearCoreQuarantine 移除内核目录上的 macOS 隔离扩展属性（非 macOS 平台为空操作）。
+func ClearCoreQuarantine(targetDir string) {
+	clearCoreQuarantineAttribute(targetDir)
 }
 
 func (m *Manager) emitRuntimeEvent(ctx context.Context, eventName string, optionalData ...interface{}) {

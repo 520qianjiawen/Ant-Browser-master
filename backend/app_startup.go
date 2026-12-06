@@ -22,7 +22,7 @@ import (
 func (a *App) startup(ctx context.Context) {
 	a.setRuntimeContext(ctx)
 	if err := apppath.EnsureWritableLayout(a.appRoot); err != nil {
-		runtime.LogFatal(ctx, fmt.Sprintf("初始化 Linux 用户数据目录失败: %v", err))
+		runtime.LogFatal(ctx, fmt.Sprintf("初始化用户数据目录失败: %v", err))
 		return
 	}
 

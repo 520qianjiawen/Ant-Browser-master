@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"ant-chrome/backend/internal/browser"
 	"ant-chrome/backend/internal/config"
 	"ant-chrome/backend/internal/proxy"
 	"fmt"
@@ -20,7 +21,15 @@ func (a *App) unifiedProxyCoreHTTPClient(timeout time.Duration, proxyConfig stri
 	}
 	if rawProxyConfig == "__system__" {
 		transport := proxyCoreDirectTransport()
-		transport.Proxy = http.ProxyFromEnvironment
+		if sysProxy, err := browser.ResolveSystemProxyURL(); err == nil && sysProxy != "" {
+			if parsedSysProxy, parseErr := url.Parse(sysProxy); parseErr == nil {
+				transport.Proxy = http.ProxyURL(parsedSysProxy)
+			} else {
+				transport.Proxy = http.ProxyFromEnvironment
+			}
+		} else {
+			transport.Proxy = http.ProxyFromEnvironment
+		}
 		return &http.Client{Timeout: timeout, Transport: transport}, "\u7cfb\u7edf\u4ee3\u7406", nil
 	}
 	if parsed, err := url.Parse(rawProxyConfig); err == nil && isBadLocalHTTPSProxy(parsed) {

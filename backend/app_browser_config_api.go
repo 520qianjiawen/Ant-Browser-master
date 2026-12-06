@@ -161,8 +161,9 @@ func (a *App) importLocalBrowserCoreArchive(archivePath string) (*BrowserCore, e
 		return nil, fmt.Errorf("解压失败: %w", err)
 	}
 	a.emitBrowserCoreImportProgress("validating", 90, "正在校验内核可执行文件...")
-	if _, _, ok := browser.FindCoreExecutable(tempExtractDir); !ok {
-		err := fmt.Errorf("所选归档不是当前平台可用的内核包：当前平台 %s，未找到浏览器可执行文件（候选：%s）", browser.CoreExecutablePlatform(), strings.Join(browser.CoreExecutableCandidates(), ", "))
+	browser.ClearCoreQuarantine(tempExtractDir)
+	if check := a.browserMgr.ValidateCorePath(tempExtractDir); !check.Valid {
+		err := fmt.Errorf("所选归档不是当前平台可用的内核包（当前平台 %s）：%s", browser.CoreExecutablePlatform(), check.Message)
 		a.emitBrowserCoreImportProgress("error", 0, err.Error())
 		return nil, err
 	}
@@ -206,7 +207,7 @@ func (a *App) emitBrowserCoreImportProgress(phase string, progress int, message 
 
 func coreNameFromArchiveName(name string) string {
 	name = strings.TrimSpace(name)
-	for _, suffix := range []string{".tar.gz", ".tar.xz", ".tar.bz2", ".tgz", ".txz", ".tbz2", ".zip", ".tar"} {
+	for _, suffix := range []string{".tar.gz", ".tar.xz", ".tar.bz2", ".tgz", ".txz", ".tbz2", ".zip", ".tar", ".dmg"} {
 		if strings.HasSuffix(strings.ToLower(name), suffix) {
 			return strings.TrimSpace(name[:len(name)-len(suffix)])
 		}
@@ -238,8 +239,9 @@ func (a *App) BrowserCoreImportLocalDirectory() (*BrowserCore, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, _, ok := browser.FindCoreExecutable(absDir); !ok {
-		return nil, fmt.Errorf("所选目录不是当前平台可用的内核目录：当前平台 %s，未找到浏览器可执行文件（候选：%s）", browser.CoreExecutablePlatform(), strings.Join(browser.CoreExecutableCandidates(), ", "))
+	browser.ClearCoreQuarantine(absDir)
+	if check := a.browserMgr.ValidateCorePath(absDir); !check.Valid {
+		return nil, fmt.Errorf("所选目录不是当前平台可用的内核目录（当前平台 %s）：%s", browser.CoreExecutablePlatform(), check.Message)
 	}
 
 	corePath := a.relativeCorePathIfPossible(absDir)

@@ -1,10 +1,10 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package browser
 
 import "fmt"
 
-// readSystemProxy 非 Windows 平台不支持从注册表读取系统代理，直接返回未启用。
+// readSystemProxy 非 Windows/macOS 平台不支持系统代理配置读取，直接回退环境变量。
 func readSystemProxy() (string, error) {
-	return "", fmt.Errorf("当前平台不支持系统代理注册表读取")
+	return "", fmt.Errorf("当前平台不支持系统代理配置读取")
 }
