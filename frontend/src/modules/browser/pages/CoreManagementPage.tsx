@@ -65,6 +65,7 @@ export function CoreManagementPage() {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false)
   const [downloadForm, setDownloadForm] = useState<CoreDownloadForm>({ name: '', url: '', proxyMode: 'system', proxyId: '', mode: 'download' })
   const [downloadProgress, setDownloadProgress] = useState<CoreDownloadProgress | null>(null)
+  const [downloadError, setDownloadError] = useState('')
   const [downloadRecommendation, setDownloadRecommendation] = useState<CoreDownloadRecommendation | null>(null)
   const [downloadRecommendationLoading, setDownloadRecommendationLoading] = useState(false)
   const [downloadRecommendationError, setDownloadRecommendationError] = useState('')
@@ -83,6 +84,7 @@ export function CoreManagementPage() {
       if (data.phase === 'done') {
         const defaultCoreName = pendingDefaultCoreNameRef.current
         pendingDefaultCoreNameRef.current = null
+        setDownloadError('')
         toast.success(data.message)
         setTimeout(async () => {
           setDownloadModalOpen(false)
@@ -103,6 +105,7 @@ export function CoreManagementPage() {
         }, 800)
       } else if (data.phase === 'error') {
         pendingDefaultCoreNameRef.current = null
+        setDownloadError(data.message || '内核下载或解压失败')
         toast.error(data.message)
         setDownloadProgress(null) // 清理进度使其可以重新开始
       }
@@ -444,6 +447,7 @@ export function CoreManagementPage() {
   const handleChromiumOneClick = async () => {
     if (chromiumKernelStarting || sunKernelStarting || downloadProgress) return
     setChromiumKernelStarting(true)
+    setDownloadError('')
     setDownloadProgress({ phase: 'starting', progress: 0, message: '正在匹配指纹版 Chromium 下载源...' })
     try {
       let runtimeEnv: { platform?: string; arch?: string } | null = null
@@ -494,6 +498,7 @@ export function CoreManagementPage() {
     if (sunKernelStarting || chromiumKernelStarting || downloadProgress) return
     pendingDefaultCoreNameRef.current = null
     setSunKernelStarting(true)
+    setDownloadError('')
     setDownloadProgress({ phase: 'starting', progress: 0, message: '正在查询 SunBrowser 最新内核...' })
     try {
       const info = await fetchSunBrowserKernelInfo('__system__')
@@ -598,6 +603,7 @@ export function CoreManagementPage() {
       toast.error('缺少内核ID')
       return
     }
+    setDownloadError('')
     setDownloadProgress({ phase: 'starting', progress: 0, message: '准备下载...' })
     try {
       // 在这儿我们需要从 proxies 中寻找匹配到的代理设定，如果有则传过去的 url
@@ -720,6 +726,13 @@ export function CoreManagementPage() {
             <span className="text-[var(--color-text-secondary)] font-medium">{downloadProgress.message}</span>
           </div>
           <span className="text-[var(--color-text-muted)] font-mono">{Math.max(0, Math.min(100, downloadProgress.progress))}%</span>
+        </div>
+      )}
+
+      {downloadError && !downloadProgress && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm">
+          <span className="text-red-500 font-medium break-all">内核下载/解压失败：{downloadError}</span>
+          <Button size="sm" variant="secondary" onClick={() => setDownloadError('')}>关闭</Button>
         </div>
       )}
 

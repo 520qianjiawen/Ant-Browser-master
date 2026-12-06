@@ -108,8 +108,14 @@ func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		if err != nil {
 			return err
 		}
+		if file.Mode()&os.ModeSymlink != 0 {
+			if err := extractZipSymlink(file, cleanName, targetPath); err != nil {
+				return err
+			}
+			continue
+		}
 		if file.FileInfo().IsDir() {
-			if err := os.MkdirAll(targetPath, file.Mode().Perm()); err != nil {
+			if err := os.MkdirAll(targetPath, archiveDirPerm(file.Mode().Perm())); err != nil {
 				return err
 			}
 			continue
@@ -117,16 +123,62 @@ func extractZipArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 			return err
 		}
-		rc, err := file.Open()
-		if err != nil {
-			return fmt.Errorf("读取压缩包文件失败 %s: %w", file.Name, err)
-		}
-		if err := writeReaderToFile(targetPath, rc, file.Mode().Perm()); err != nil {
+		if err := extractZipRegularFile(file, targetPath); err != nil {
 			return err
 		}
 	}
 	progressCb(100, "解压完成！")
 	return nil
+}
+
+func extractZipSymlink(file *zip.File, cleanName, targetPath string) error {
+	rc, err := file.Open()
+	if err != nil {
+		return fmt.Errorf("读取符号链接失败 %s: %w", file.Name, err)
+	}
+	linkBytes, readErr := io.ReadAll(rc)
+	closeErr := rc.Close()
+	if readErr != nil {
+		return fmt.Errorf("读取符号链接内容失败 %s: %w", file.Name, readErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("关闭符号链接流失败 %s: %w", file.Name, closeErr)
+	}
+	linkTarget := strings.TrimSpace(string(linkBytes))
+	if linkTarget == "" {
+		return fmt.Errorf("符号链接目标为空 %s", cleanName)
+	}
+	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+		return err
+	}
+	_ = os.RemoveAll(targetPath)
+	if err := os.Symlink(linkTarget, targetPath); err != nil {
+		return fmt.Errorf("创建符号链接失败 %s: %w", cleanName, err)
+	}
+	return nil
+}
+
+func extractZipRegularFile(file *zip.File, targetPath string) error {
+	rc, err := file.Open()
+	if err != nil {
+		return fmt.Errorf("读取压缩包文件失败 %s: %w", file.Name, err)
+	}
+	defer rc.Close()
+	return writeReaderToFile(targetPath, rc, archiveFilePerm(file.Mode().Perm()))
+}
+
+func archiveDirPerm(mode os.FileMode) os.FileMode {
+	if mode == 0 {
+		return 0o755
+	}
+	return mode | 0o755
+}
+
+func archiveFilePerm(mode os.FileMode) os.FileMode {
+	if mode == 0 {
+		return 0o644
+	}
+	return mode | 0o200
 }
 
 func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int, string)) error {
@@ -156,6 +208,11 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		if err != nil {
 			return err
 		}
+		switch header.Typeflag {
+		case tar.TypeDir, tar.TypeSymlink, tar.TypeReg, tar.TypeRegA:
+		default:
+			continue
+		}
 		entryCount++
 		if entryCount == 1 || entryCount%50 == 0 {
 			progressCb(0, fmt.Sprintf("正在解压文件 %d...", entryCount))
@@ -173,14 +230,14 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 		}
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(targetPath, header.FileInfo().Mode().Perm()); err != nil {
+			if err := os.MkdirAll(targetPath, archiveDirPerm(header.FileInfo().Mode().Perm())); err != nil {
 				return err
 			}
 		case tar.TypeSymlink:
 			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 				return err
 			}
-			_ = os.Remove(targetPath)
+			_ = os.RemoveAll(targetPath)
 			if err := os.Symlink(header.Linkname, targetPath); err != nil {
 				return fmt.Errorf("创建符号链接失败 %s: %w", cleanName, err)
 			}
@@ -188,7 +245,7 @@ func extractTarArchiveAndStripRoot(archivePath, dest string, progressCb func(int
 			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 				return err
 			}
-			if err := writeReaderToFile(targetPath, reader, header.FileInfo().Mode().Perm()); err != nil {
+			if err := writeReaderToFile(targetPath, reader, archiveFilePerm(header.FileInfo().Mode().Perm())); err != nil {
 				return err
 			}
 		}

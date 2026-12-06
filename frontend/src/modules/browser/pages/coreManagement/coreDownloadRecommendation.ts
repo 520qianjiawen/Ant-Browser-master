@@ -145,8 +145,8 @@ export const R2_KERNELS: Partial<Record<string, {
     supportsFingerprintPatches: true,
   },
   'darwin-amd64': {
-    url: 'https://software.asg.li/kernels/chromium-152-mac-x86_64.dmg',
-    assetName: 'chromium-152-mac-x86_64.dmg (Cloudflare R2 极速CDN · Intel 兼容版)',
+    url: 'https://software.asg.li/kernels/chromium-152-mac-x86_64.tar.gz',
+    assetName: 'chromium-152-mac-x86_64.tar.gz (Cloudflare R2 极速CDN · Intel 兼容版)',
     version: '152.0.7977.82',
     defaultName: 'chrome-152-intel',
     releasesUrl: 'https://github.com/ungoogled-software/ungoogled-chromium-macos/releases/tag/152.0.7977.82-1.1',
