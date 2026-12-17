@@ -92,6 +92,26 @@ function buildConnectEndpoints(payload, session) {
   return candidates;
 }
 
+// Reuse the configured local launch credential only for the same CDP service.
+function launchAuthHeadersForCDP(launchBaseUrl, endpoint, launchHeaders) {
+  try {
+    const base = new URL(launchBaseUrl);
+    const target = new URL(endpoint);
+    if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password ||
+        target.username || target.password) {
+      return {};
+    }
+    const targetProtocol = target.protocol === 'ws:' ? 'http:'
+      : target.protocol === 'wss:' ? 'https:' : target.protocol;
+    if (targetProtocol === base.protocol && target.host === base.host) {
+      return { ...launchHeaders };
+    }
+  } catch {
+    // A missing or malformed URL cannot receive a credential.
+  }
+  return {};
+}
+
 function normalizePathUnderRoot(rootDir, targetName) {
   const normalizedName = String(targetName || '').trim();
   const resolvedRoot = path.resolve(String(rootDir || ''));
@@ -226,6 +246,7 @@ module.exports = {
   writeStream,
   closeBrowserConnection,
   buildConnectEndpoints,
+  launchAuthHeadersForCDP,
   normalizePathUnderRoot,
   requestJSON,
   toSerializable,

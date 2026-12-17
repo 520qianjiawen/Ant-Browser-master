@@ -6,6 +6,7 @@ const {
   writeStream,
   closeBrowserConnection,
   buildConnectEndpoints,
+  launchAuthHeadersForCDP,
   normalizePathUnderRoot,
   requestJSON,
   toSerializable,
@@ -189,6 +190,7 @@ async function runScriptTask(payload, chromium) {
 
         try {
           const browser = await chromium.connectOverCDP(endpoint, {
+            headers: launchAuthHeadersForCDP(payload.launchBaseUrl, endpoint, launchHeaders),
             timeout: Math.max(1000, Math.min(remaining, connectTimeout)),
           });
           connectedBrowsers.add(browser);

@@ -60,20 +60,32 @@ curl -X POST http://127.0.0.1:19876/api/launch \\
 \`\`\`javascript
 import { chromium } from "playwright";
 
-const res = await fetch("http://127.0.0.1:19876/api/launch", {
+const launchBase = new URL("http://127.0.0.1:19876");
+const apiKey = process.env.ANT_BROWSER_API_KEY;
+const authHeader = process.env.ANT_BROWSER_AUTH_HEADER || "X-Ant-Api-Key";
+const authHeaders = apiKey ? { [authHeader]: apiKey } : {};
+
+const res = await fetch(new URL("/api/runtime/session", launchBase), {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  redirect: "error",
+  headers: { "Content-Type": "application/json", ...authHeaders },
   body: JSON.stringify({
     code: "BUYER_001",
     skipDefaultStartUrls: true
   })
 });
 
+if (!res.ok) throw new Error("Ant Browser API: HTTP " + res.status);
 const data = await res.json();
-const browser = await chromium.connectOverCDP(data.cdpUrl);
+if (!data.ok || !data.cdpUrl) throw new Error("CDP endpoint is not ready");
+const endpoint = new URL(data.cdpUrl);
+if (endpoint.origin !== launchBase.origin || endpoint.username || endpoint.password) {
+  throw new Error("CDP endpoint does not match the configured Ant Browser server");
+}
+const browser = await chromium.connectOverCDP(endpoint.href, { headers: authHeaders });
 \`\`\`
 
-需要稳定接管时，不要自己轮询，直接用 \`POST /api/runtime/session\`。
+启用 API Key 后，启动 API、CDP 地址查询和 WebSocket 握手都需要鉴权。请在环境变量中设置 Key；若修改了鉴权请求头，也设置对应的请求头名。不要把 Key 放进 URL、脚本或日志。
 `
 
 export const DOC_OPERATION_FLOW = `# 操作流程
