@@ -104,13 +104,23 @@ func syncRunnerScript(path string) error {
 }
 
 func extractArchive(archivePath, destDir, format, stripPrefix string) error {
+	return extractRuntimeArchive(archivePath, destDir, format, stripPrefix, false)
+}
+
+// extractNodeDistribution is only called after the Node distribution checksum is verified.
+// Node's npm, npx and corepack launchers are not used by the embedded runtime.
+func extractNodeDistribution(archivePath, destDir, format, stripPrefix string) error {
+	return extractRuntimeArchive(archivePath, destDir, format, stripPrefix, true)
+}
+
+func extractRuntimeArchive(archivePath, destDir, format, stripPrefix string, skipNodeToolLinks bool) error {
 	switch strings.TrimSpace(format) {
 	case "zip":
 		return extractZip(archivePath, destDir, stripPrefix)
 	case "tar.gz":
-		return extractTarGz(archivePath, destDir, stripPrefix)
+		return extractTarGz(archivePath, destDir, stripPrefix, skipNodeToolLinks)
 	case "tar.xz":
-		return extractTarXz(archivePath, destDir, stripPrefix)
+		return extractTarXz(archivePath, destDir, stripPrefix, skipNodeToolLinks)
 	default:
 		return fmt.Errorf("unsupported archive format: %s", format)
 	}
@@ -185,7 +195,7 @@ func extractZip(archivePath, destDir, stripPrefix string) error {
 	return nil
 }
 
-func extractTarGz(archivePath, destDir, stripPrefix string) error {
+func extractTarGz(archivePath, destDir, stripPrefix string, skipNodeToolLinks bool) error {
 	file, err := os.Open(archivePath)
 	if err != nil {
 		return err
@@ -198,10 +208,10 @@ func extractTarGz(archivePath, destDir, stripPrefix string) error {
 	}
 	defer gzReader.Close()
 
-	return extractTarReader(tar.NewReader(gzReader), destDir, stripPrefix)
+	return extractTarReaderWithNodeTools(tar.NewReader(gzReader), destDir, stripPrefix, skipNodeToolLinks)
 }
 
-func extractTarXz(archivePath, destDir, stripPrefix string) error {
+func extractTarXz(archivePath, destDir, stripPrefix string, skipNodeToolLinks bool) error {
 	file, err := os.Open(archivePath)
 	if err != nil {
 		return err
@@ -212,10 +222,32 @@ func extractTarXz(archivePath, destDir, stripPrefix string) error {
 	if err != nil {
 		return err
 	}
-	return extractTarReader(tar.NewReader(xzReader), destDir, stripPrefix)
+	return extractTarReaderWithNodeTools(tar.NewReader(xzReader), destDir, stripPrefix, skipNodeToolLinks)
 }
 
 func extractTarReader(reader *tar.Reader, destDir, stripPrefix string) error {
+	return extractTarReaderWithNodeTools(reader, destDir, stripPrefix, false)
+}
+
+func isUnusedNodeToolLink(header *tar.Header, stripPrefix string) bool {
+	if header.Typeflag != tar.TypeSymlink || stripPrefix == "" {
+		return false
+	}
+	prefix := strings.TrimSuffix(stripPrefix, "/") + "/"
+	// Match the exact entry name and target shipped by the distribution.
+	switch header.Name {
+	case prefix + "bin/npm":
+		return header.Linkname == "../lib/node_modules/npm/bin/npm-cli.js"
+	case prefix + "bin/npx":
+		return header.Linkname == "../lib/node_modules/npm/bin/npx-cli.js"
+	case prefix + "bin/corepack":
+		return header.Linkname == "../lib/node_modules/corepack/dist/corepack.js"
+	default:
+		return false
+	}
+}
+
+func extractTarReaderWithNodeTools(reader *tar.Reader, destDir, stripPrefix string, skipNodeToolLinks bool) error {
 	var totalWritten int64
 	entryCount := 0
 	for {
@@ -268,6 +300,9 @@ func extractTarReader(reader *tar.Reader, destDir, stripPrefix string) error {
 			}
 			totalWritten += written
 		case tar.TypeSymlink, tar.TypeLink:
+			if skipNodeToolLinks && isUnusedNodeToolLink(header, stripPrefix) {
+				continue // Do not create or follow the link.
+			}
 			return fmt.Errorf("archive must not contain symlinks or hardlinks: %s", header.Name)
 		default:
 			return fmt.Errorf("archive must not contain special entry type %q: %s", header.Typeflag, header.Name)

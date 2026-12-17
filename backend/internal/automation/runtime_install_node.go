@@ -65,7 +65,7 @@ func (m *Manager) installBundledNodeRuntime(ctx context.Context, tempRoot string
 	if extractProgress >= 0 {
 		m.emitProgress("extracting", extractProgress, "正在解压内建 Node 运行时", "node")
 	}
-	if err := extractArchive(nodeArchivePath, filepath.Join(stagingDir, "node"), spec.Format, spec.StripPrefix); err != nil {
+	if err := extractNodeDistribution(nodeArchivePath, filepath.Join(stagingDir, "node"), spec.Format, spec.StripPrefix); err != nil {
 		return fmt.Errorf("解压 Node 运行时失败: %w", err)
 	}
 	return nil
