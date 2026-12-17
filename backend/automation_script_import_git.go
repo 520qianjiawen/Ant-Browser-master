@@ -1,11 +1,13 @@
 package backend
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/url"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -14,6 +16,8 @@ import (
 )
 
 const gitCommandTimeout = 60 * time.Second
+
+var gitCommitOIDPattern = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 
 func containsWhitespaceOrControl(value string) bool {
 	for _, r := range value {
@@ -111,14 +115,33 @@ func cloneAutomationGitRepository(repoURL string, ref string) (string, func(), e
 		cleanup()
 		return "", nil, err
 	}
-	if err := runGitCommand(tempDir, "checkout", "--", safeRef); err != nil {
+	if err := checkoutAutomationGitCommit(tempDir, safeRef); err != nil {
 		cleanup()
 		return "", nil, fmt.Errorf("切换 Git 引用失败: %w", err)
 	}
 	return tempDir, cleanup, nil
 }
 
+func checkoutAutomationGitCommit(workdir, ref string) error {
+	// Resolve a single commit before checkout. In git checkout, a ref placed
+	// after "--" is a file path, not a branch, tag, or commit.
+	output, err := runGitCommandOutput(workdir, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
+	if err != nil {
+		return err
+	}
+	oid := strings.TrimSpace(string(output))
+	if !gitCommitOIDPattern.MatchString(oid) {
+		return fmt.Errorf("Git 未返回有效的提交对象 ID")
+	}
+	return runGitCommand(workdir, "checkout", "--detach", oid, "--")
+}
+
 func runGitCommand(workdir string, args ...string) error {
+	_, err := runGitCommandOutput(workdir, args...)
+	return err
+}
+
+func runGitCommandOutput(workdir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), gitCommandTimeout)
 	defer cancel()
 
@@ -126,19 +149,23 @@ func runGitCommand(workdir string, args ...string) error {
 	if strings.TrimSpace(workdir) != "" {
 		cmd.Dir = workdir
 	}
-
-	output, err := cmd.CombinedOutput()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	output, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
-			return fmt.Errorf("git %s 超时 (%s)", strings.Join(args, " "), gitCommandTimeout)
+			return nil, fmt.Errorf("git %s 超时 (%s)", strings.Join(args, " "), gitCommandTimeout)
 		}
-		message := strings.TrimSpace(string(output))
+		message := strings.TrimSpace(stderr.String())
+		if message == "" {
+			message = strings.TrimSpace(string(output))
+		}
 		if message == "" {
 			message = err.Error()
 		}
-		return fmt.Errorf("git %s 失败: %s", strings.Join(args, " "), message)
+		return nil, fmt.Errorf("git %s 失败: %s", strings.Join(args, " "), message)
 	}
-	return nil
+	return output, nil
 }
 
 func (a *App) loadAutomationGitBundle(repoURL string, ref string, scriptPath string) (automation.ImportedBundle, error) {
