@@ -18,6 +18,41 @@ import (
 	"github.com/ulikunitz/xz"
 )
 
+const (
+	runtimeArchiveMaxEntries           = 100000
+	runtimeArchiveMaxSingleFileBytes   = int64(512 << 20) // 512 MiB
+	runtimeArchiveMaxUncompressedBytes = int64(2 << 30)   // 2 GiB
+)
+
+func sanitizeRuntimeArchiveFileMode(mode os.FileMode) os.FileMode {
+	safeMode := mode & 0o777
+	if safeMode == 0 {
+		return 0o644
+	}
+	return safeMode
+}
+
+func copyRuntimeArchiveFileWithLimit(dst io.Writer, src io.Reader, maxSingle int64, remainingTotal int64, entryName string) (int64, error) {
+	limit := maxSingle
+	if remainingTotal < limit {
+		limit = remainingTotal
+	}
+	if limit < 0 {
+		return 0, fmt.Errorf("archive uncompressed total size exceeds limit")
+	}
+	written, err := io.Copy(dst, io.LimitReader(src, limit+1))
+	if err != nil {
+		return written, err
+	}
+	if written > maxSingle {
+		return written, fmt.Errorf("archive entry exceeds single-file size limit (%s): > %d bytes", entryName, maxSingle)
+	}
+	if written > remainingTotal {
+		return written, fmt.Errorf("archive uncompressed total size exceeds limit")
+	}
+	return written, nil
+}
+
 func writeRuntimeManifest(path, nodeVersion, playwrightVersion, runtimeVersion, nodeSource, nodePath string) error {
 	payload := map[string]string{
 		"runtimeVersion":    strings.TrimSpace(runtimeVersion),
@@ -88,7 +123,13 @@ func extractZip(archivePath, destDir, stripPrefix string) error {
 	}
 	defer reader.Close()
 
+	var totalWritten int64
+	entryCount := 0
 	for _, file := range reader.File {
+		entryCount++
+		if entryCount > runtimeArchiveMaxEntries {
+			return fmt.Errorf("archive entry count exceeds limit: %d > %d", entryCount, runtimeArchiveMaxEntries)
+		}
 		targetPath, skip, err := sanitizedArchivePath(destDir, file.Name, stripPrefix)
 		if err != nil {
 			return err
@@ -96,11 +137,18 @@ func extractZip(archivePath, destDir, stripPrefix string) error {
 		if skip {
 			continue
 		}
+		mode := file.Mode()
+		if mode&os.ModeSymlink != 0 {
+			return fmt.Errorf("archive must not contain symlinks: %s", file.Name)
+		}
 		if file.FileInfo().IsDir() {
 			if err := os.MkdirAll(targetPath, 0o755); err != nil {
 				return err
 			}
 			continue
+		}
+		if mode != 0 && !mode.IsRegular() {
+			return fmt.Errorf("archive must not contain special files: %s", file.Name)
 		}
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 			return err
@@ -109,12 +157,18 @@ func extractZip(archivePath, destDir, stripPrefix string) error {
 		if err != nil {
 			return err
 		}
-		dst, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, file.Mode())
+		dst, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, sanitizeRuntimeArchiveFileMode(mode))
 		if err != nil {
 			src.Close()
 			return err
 		}
-		_, copyErr := io.Copy(dst, src)
+		written, copyErr := copyRuntimeArchiveFileWithLimit(
+			dst,
+			src,
+			runtimeArchiveMaxSingleFileBytes,
+			runtimeArchiveMaxUncompressedBytes-totalWritten,
+			file.Name,
+		)
 		closeErr := dst.Close()
 		srcCloseErr := src.Close()
 		if copyErr != nil {
@@ -126,6 +180,7 @@ func extractZip(archivePath, destDir, stripPrefix string) error {
 		if srcCloseErr != nil {
 			return srcCloseErr
 		}
+		totalWritten += written
 	}
 	return nil
 }
@@ -161,6 +216,8 @@ func extractTarXz(archivePath, destDir, stripPrefix string) error {
 }
 
 func extractTarReader(reader *tar.Reader, destDir, stripPrefix string) error {
+	var totalWritten int64
+	entryCount := 0
 	for {
 		header, err := reader.Next()
 		if err == io.EOF {
@@ -168,6 +225,10 @@ func extractTarReader(reader *tar.Reader, destDir, stripPrefix string) error {
 		}
 		if err != nil {
 			return err
+		}
+		entryCount++
+		if entryCount > runtimeArchiveMaxEntries {
+			return fmt.Errorf("archive entry count exceeds limit: %d > %d", entryCount, runtimeArchiveMaxEntries)
 		}
 
 		targetPath, skip, err := sanitizedArchivePath(destDir, header.Name, stripPrefix)
@@ -187,21 +248,29 @@ func extractTarReader(reader *tar.Reader, destDir, stripPrefix string) error {
 			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 				return err
 			}
-			mode := os.FileMode(header.Mode)
-			if mode == 0 {
-				mode = 0o644
-			}
-			file, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+			file, err := os.OpenFile(targetPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, sanitizeRuntimeArchiveFileMode(os.FileMode(header.Mode)))
 			if err != nil {
 				return err
 			}
-			if _, err := io.Copy(file, reader); err != nil {
-				file.Close()
-				return err
+			written, copyErr := copyRuntimeArchiveFileWithLimit(
+				file,
+				reader,
+				runtimeArchiveMaxSingleFileBytes,
+				runtimeArchiveMaxUncompressedBytes-totalWritten,
+				header.Name,
+			)
+			closeErr := file.Close()
+			if copyErr != nil {
+				return copyErr
 			}
-			if err := file.Close(); err != nil {
-				return err
+			if closeErr != nil {
+				return closeErr
 			}
+			totalWritten += written
+		case tar.TypeSymlink, tar.TypeLink:
+			return fmt.Errorf("archive must not contain symlinks or hardlinks: %s", header.Name)
+		default:
+			return fmt.Errorf("archive must not contain special entry type %q: %s", header.Typeflag, header.Name)
 		}
 	}
 }
