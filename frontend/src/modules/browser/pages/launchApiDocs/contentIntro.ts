@@ -77,7 +77,7 @@ const res = await fetch(new URL("/api/runtime/session", launchBase), {
 
 if (!res.ok) throw new Error("Ant Browser API: HTTP " + res.status);
 const data = await res.json();
-if (!data.ok || !data.cdpUrl) throw new Error("CDP endpoint is not ready");
+if (!data.ok || !data.ready || !data.cdpUrl) throw new Error("CDP endpoint is not ready");
 const endpoint = new URL(data.cdpUrl);
 if (endpoint.origin !== launchBase.origin || endpoint.username || endpoint.password) {
   throw new Error("CDP endpoint does not match the configured Ant Browser server");
